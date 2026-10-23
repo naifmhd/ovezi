@@ -1,7 +1,8 @@
+import { KeyboardSafeView } from '@/components/keyboard-safe-view';
 import { BackButton } from '@/components/ui/back-button';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SocialSignIn } from '@/components/auth/social-sign-in';
@@ -112,10 +113,10 @@ export default function SecurityScreen() {
           <ThemedText style={styles.headerTitle}>Security & account</ThemedText>
           <View style={styles.headerSpacer} />
         </View>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+        <KeyboardSafeView style={styles.flex}>
           <ScrollView
             contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
+            keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}>
             {success ? (
               <ThemedView type="backgroundSelected" style={styles.successCard}>
@@ -337,7 +338,7 @@ export default function SecurityScreen() {
               )}
             </ThemedView>
           </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardSafeView>
       </SafeAreaView>
     </ThemedView>
   );

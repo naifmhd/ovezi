@@ -1,7 +1,12 @@
 import { apiMultipartRequest, apiRequest, apiTextRequest } from '@/lib/api-client';
-import type { Group, GroupBalances, GroupMember, PaginatedResponse } from '@/types/api';
+import type { Group, GroupBalances, GroupMember, GroupSpending, PaginatedResponse } from '@/types/api';
 
 type DataResponse<T> = { data: T };
+
+export async function fetchGroupSpending(token: string, groupId: number) {
+  const response = await apiRequest<DataResponse<GroupSpending>>(`/groups/${groupId}/spending`, { token });
+  return response.data;
+}
 
 export function fetchGroups(token: string, status: 'active' | 'archived' = 'active') {
   return apiRequest<PaginatedResponse<Group>>(`/groups?status=${status}&per_page=100`, { token });

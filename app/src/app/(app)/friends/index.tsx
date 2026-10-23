@@ -1,3 +1,4 @@
+import { KeyboardSafeView } from '@/components/keyboard-safe-view';
 import { BackButton } from '@/components/ui/back-button';
 import { ActionSheet } from '@/components/ui/action-sheet';
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
@@ -6,7 +7,7 @@ import { formatMoney } from '@/lib/format';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FormField } from '@/components/auth/form-field';
@@ -67,10 +68,10 @@ export default function FriendsScreen() {
           <ThemedText style={styles.headerTitle}>Friends</ThemedText>
           <AnimatedPressable style={{ minHeight: 48, justifyContent: 'center' }} onPress={() => setShowAddFriend(!showAddFriend)} accessibilityState={{ expanded: showAddFriend }}><ThemedText themeColor="interactive">+ Friend</ThemedText></AnimatedPressable>
         </View>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+        <KeyboardSafeView style={styles.flex}>
           <ScrollView
             contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
+            keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
             refreshControl={(
               <RefreshControl
                 refreshing={friendsQuery.isRefetching || balancesQuery.isRefetching}
@@ -162,7 +163,7 @@ export default function FriendsScreen() {
               </ThemedView>
             ) : null}
           </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardSafeView>
       </SafeAreaView>
     </ThemedView>
   );

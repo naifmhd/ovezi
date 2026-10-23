@@ -18,7 +18,13 @@ class DeleteExpenseReceipt
             return;
         }
 
-        DB::transaction(function () use ($actor, $expense): void {
+        DB::transaction(function () use ($actor, $expense, &$path): void {
+            $expense = Expense::whereKey($expense->id)->lockForUpdate()->firstOrFail();
+            $path = $expense->receipt_image_path;
+            if ($path === null) {
+                return;
+            }
+            $expense->documents()->where('path', $path)->delete();
             $expense->update(['receipt_image_path' => null]);
 
             ActivityLog::query()->create([
@@ -31,6 +37,8 @@ class DeleteExpenseReceipt
             ]);
         });
 
-        Storage::disk((string) config('filesystems.receipts_disk'))->delete($path);
+        if ($path !== null) {
+            Storage::disk((string) config('filesystems.receipts_disk'))->delete($path);
+        }
     }
 }

@@ -1,7 +1,6 @@
+import { KeyboardSafeView } from '@/components/keyboard-safe-view';
 import { PropsWithChildren, ReactNode } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -23,12 +22,11 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
   return (
     <ThemedView style={styles.screen}>
       <SafeAreaView style={styles.safeArea}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        <KeyboardSafeView
           style={styles.keyboard}>
           <ScrollView
             contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
+            keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}>
             <View style={styles.brand}>
               <BrandLockup size={40} tagline />
@@ -42,7 +40,7 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
             <View style={styles.form}>{children}</View>
             {footer ? <View style={styles.footer}>{footer}</View> : null}
           </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardSafeView>
       </SafeAreaView>
     </ThemedView>
   );

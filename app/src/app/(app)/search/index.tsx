@@ -1,8 +1,9 @@
+import { KeyboardSafeView } from '@/components/keyboard-safe-view';
 import { BackButton } from '@/components/ui/back-button';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FormField } from '@/components/auth/form-field';
@@ -45,10 +46,10 @@ export default function SearchScreen() {
           <ThemedText style={styles.headerTitle}>Search</ThemedText>
           <View style={styles.headerSpacer} />
         </View>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+        <KeyboardSafeView style={styles.flex}>
           <ScrollView
             contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
+            keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}>
             <View style={styles.searchRow}>
               <View style={styles.searchField}>
@@ -129,7 +130,7 @@ export default function SearchScreen() {
               </ThemedView>
             ) : null}
           </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardSafeView>
       </SafeAreaView>
     </ThemedView>
   );

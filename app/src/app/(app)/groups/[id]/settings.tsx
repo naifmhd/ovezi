@@ -1,3 +1,4 @@
+import { KeyboardSafeView } from '@/components/keyboard-safe-view';
 import { BackButton } from '@/components/ui/back-button';
 import { GroupCleanupControls } from '@/components/group-cleanup-controls';
 import { Disclosure } from '@/components/ui/disclosure';
@@ -6,7 +7,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FormField } from '@/components/auth/form-field';
@@ -249,10 +250,10 @@ export default function GroupSettingsScreen() {
           <ThemedText style={styles.headerTitle}>Group settings</ThemedText>
           <View style={styles.headerSpacer} />
         </View>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+        <KeyboardSafeView style={styles.flex}>
           <ScrollView
             contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
+            keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}>
             {!group && groupQuery.isLoading ? (
               <ThemedText style={styles.centered} themeColor="textSecondary">Loading settings…</ThemedText>
@@ -507,7 +508,7 @@ export default function GroupSettingsScreen() {
             <GroupCleanupControls groupId={groupId} isOwner={isOwner} />
             {visibleError ? <ThemedText themeColor="danger">{visibleError}</ThemedText> : null}
           </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardSafeView>
       </SafeAreaView>
     </ThemedView>
   );

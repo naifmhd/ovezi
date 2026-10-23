@@ -19,8 +19,10 @@ use App\Http\Controllers\Api\V1\Auth\VerifyEmailController;
 use App\Http\Controllers\Api\V1\CurrencyController;
 use App\Http\Controllers\Api\V1\DeleteAccountController;
 use App\Http\Controllers\Api\V1\DirectSettlementController;
+use App\Http\Controllers\Api\V1\DocumentScanController;
 use App\Http\Controllers\Api\V1\ExpenseCategoryController;
 use App\Http\Controllers\Api\V1\ExpenseController;
+use App\Http\Controllers\Api\V1\ExpenseDocumentController;
 use App\Http\Controllers\Api\V1\ExpenseReceiptController;
 use App\Http\Controllers\Api\V1\FriendshipController;
 use App\Http\Controllers\Api\V1\GroupActivityController;
@@ -33,6 +35,7 @@ use App\Http\Controllers\Api\V1\GroupInviteController;
 use App\Http\Controllers\Api\V1\GroupMemberController;
 use App\Http\Controllers\Api\V1\GroupNotificationMuteController;
 use App\Http\Controllers\Api\V1\GroupPhotoController;
+use App\Http\Controllers\Api\V1\GroupSpendingController;
 use App\Http\Controllers\Api\V1\LendingBalanceController;
 use App\Http\Controllers\Api\V1\LendingContactController;
 use App\Http\Controllers\Api\V1\LendingDuplicateController;
@@ -164,6 +167,12 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::post('expenses/{expense}/restore', [ExpenseController::class, 'restore'])
             ->whereNumber('expense')
             ->name('expenses.restore');
+        Route::get('documents', [ExpenseDocumentController::class, 'index'])->name('documents.index');
+        Route::post('documents', [ExpenseDocumentController::class, 'store'])->middleware('throttle:uploads')->name('documents.store');
+        Route::get('documents/{document}/file', [ExpenseDocumentController::class, 'file'])->whereNumber('document')->name('documents.file');
+        Route::delete('documents/{document}', [ExpenseDocumentController::class, 'destroy'])->whereNumber('document')->name('documents.destroy');
+        Route::post('documents/{document}/scans', [DocumentScanController::class, 'store'])->middleware('throttle:uploads')->whereNumber('document')->name('documents.scans.store');
+        Route::get('document-scans/{scan}', [DocumentScanController::class, 'show'])->whereNumber('scan')->name('document-scans.show');
         Route::get('expenses/{expense}/receipt', [ExpenseReceiptController::class, 'show'])
             ->name('expenses.receipt.show');
         Route::post('expenses/{expense}/receipt', [ExpenseReceiptController::class, 'store'])
@@ -191,6 +200,8 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             ->name('groups.notification-mute.destroy');
         Route::get('groups/{group}/balances', GroupBalanceController::class)
             ->name('groups.balances.show');
+        Route::get('groups/{group}/spending', GroupSpendingController::class)
+            ->name('groups.spending.show');
         Route::get('groups/{group}/activity', GroupActivityController::class)
             ->name('groups.activity.index');
         Route::get('groups/{group}/export', GroupHistoryExportController::class)

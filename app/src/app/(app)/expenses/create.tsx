@@ -1,3 +1,8 @@
+import { ExpenseDocuments } from '@/components/expense-documents';
+import { ItemSplitEditor } from '@/components/item-split-editor';
+import { calculateItemSplit } from '@/lib/item-split';
+import type { ItemSplit, ReviewedScan } from '@/lib/expense-documents-api';
+import { KeyboardSafeView } from '@/components/keyboard-safe-view';
 import { SymbolView } from 'expo-symbols';
 import { ExpenseEditorSheet, ExpenseOptionRow, ExpenseSelectionRow } from '@/components/expense-editor-controls';
 import { ExpenseGroupPicker } from '@/components/expense-group-picker';
@@ -13,9 +18,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
 import {
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -121,6 +124,7 @@ function memberDraft(member: GroupMember): ParticipantDraft {
 export default function CreateExpenseScreen() {
   const params = useLocalSearchParams<{
     expenseId?: string | string[];
+    scanId?: string;
     friendId?: string | string[];
     groupId?: string | string[];
   }>();
@@ -156,6 +160,12 @@ export default function CreateExpenseScreen() {
   const [guestName, setGuestName] = useState('');
   const [guestContactType, setGuestContactType] = useState<'email' | 'phone'>('email');
   const [guestContactValue, setGuestContactValue] = useState('');
+  const [documentIds, setDocumentIds] = useState<number[]>([]);
+  const [appliedScanId, setAppliedScanId] = useState<number | null>(null);
+  const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+  const [documentsBusy, setDocumentsBusy] = useState(false);
+  const [itemSplit, setItemSplit] = useState<ItemSplit | null>(null);
+  const [showItemEditor, setShowItemEditor] = useState(false);
   const [description, setDescription] = useState('');
   const { fontScale } = useWindowDimensions();
   const valueInputHeight = Math.max(48, Math.ceil(24 * fontScale) + 16);
@@ -303,6 +313,7 @@ export default function CreateExpenseScreen() {
       setOccurredOn(dateInputValue(new Date(editingExpense.occurred_at)));
       const existingSplitType = editingExpense.splits[0]?.split_type ?? 'equal';
       setSplitType(existingSplitType);
+      setItemSplit(editingExpense.item_split ?? null);
       setParticipantOverrides(editingExpense.splits.map((split) => ({
         key: split.user_id ? `user:${split.user_id}` : `placeholder:${split.placeholder_id}`,
         name: split.name ?? 'Unknown',
@@ -359,7 +370,8 @@ export default function CreateExpenseScreen() {
         || selectedPlaceholderId
         || selectedFriendId
         || participantOverrides
-        || recurrenceFrequency,
+        || recurrenceFrequency
+        || documentIds.length > 0,
     );
     const timer = setTimeout(() => {
       if (!meaningful) {
@@ -387,6 +399,7 @@ export default function CreateExpenseScreen() {
         recalculateRate,
         recurrenceFrequency,
         recurrenceEndsOn,
+        documentIds, appliedScanId, paymentConfirmed, itemSplit,
         savedAt: new Date().toISOString(),
       });
     }, 400);
@@ -394,6 +407,7 @@ export default function CreateExpenseScreen() {
     return () => clearTimeout(timer);
   }, [
     amount,
+    documentIds, appliedScanId, paymentConfirmed, itemSplit,
     category,
     clearDraft,
     description,
@@ -429,6 +443,10 @@ export default function CreateExpenseScreen() {
     setSelectedGroupId(savedDraft.selectedGroupId);
     setSelectedPlaceholderId(savedDraft.selectedPlaceholderId);
     setSelectedFriendId(savedDraft.selectedFriendId);
+    setDocumentIds(savedDraft.documentIds ?? []);
+    setAppliedScanId(savedDraft.appliedScanId ?? null);
+    setPaymentConfirmed(savedDraft.paymentConfirmed ?? false);
+    setItemSplit(savedDraft.itemSplit ?? null);
     setDescription(savedDraft.description);
     setAmount(savedDraft.amount);
     setCurrency(savedDraft.currency);
@@ -482,11 +500,13 @@ export default function CreateExpenseScreen() {
       if (!isEditing) clearDraft();
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['expenses'] }),
+        queryClient.invalidateQueries({ queryKey: ['group-spending'] }),
         queryClient.invalidateQueries({ queryKey: ['activity'] }),
         queryClient.invalidateQueries({ queryKey: ['group-balances'] }),
         queryClient.invalidateQueries({ queryKey: ['dashboard-balances'] }),
         queryClient.invalidateQueries({ queryKey: ['recurring-expenses'] }),
         queryClient.invalidateQueries({ queryKey: ['expense-categories'] }),
+        queryClient.invalidateQueries({ queryKey: ['expense-documents'] }),
       ]);
       if (isEditing) {
         queryClient.setQueryData(['expense', expense.id], expense);
@@ -513,6 +533,7 @@ export default function CreateExpenseScreen() {
     setSelectedFriendId(null);
     setParticipantOverrides(null);
     setSplitType('equal');
+    setItemSplit(null);
     setPayerKey('');
     setMultiplePayers(false);
     setCurrency(defaultCurrencyCode);
@@ -617,6 +638,7 @@ export default function CreateExpenseScreen() {
   }
 
   function submit() {
+    if (documentsBusy) { setFormError('Wait for the document upload or removal to finish.'); return; }
     if (!destinationChosen) { setShowDestinationPicker(true); return setFormError('Choose a group for this expense.'); }
     setFormError(null);
     setDuplicateInput(null);
@@ -636,6 +658,17 @@ export default function CreateExpenseScreen() {
       }
     }
 
+    const documentInput = {
+      document_ids: documentIds,
+      ...(appliedScanId ? { applied_scan_id: appliedScanId, payment_confirmed: paymentConfirmed } : {}),
+      ...(isEditing ? { expected_version: editingExpense?.lock_version } : {}),
+      item_split: itemSplit,
+    };
+    if (itemSplit) {
+      if (itemSplit.currency_code !== currencyCode) return setFormError('Review the item amounts after changing the currency.');
+      try { calculateItemSplit(itemSplit, amountMinor, participants.map(p => p.key)); }
+      catch (e) { setShowItemEditor(true); return setFormError((e as Error).message); }
+    }
     const recurrenceInput = !isEditing && recurrenceFrequency
       ? {
           frequency: recurrenceFrequency,
@@ -653,6 +686,7 @@ export default function CreateExpenseScreen() {
         category: category.trim().toLowerCase(),
         occurred_at: occurredAt,
         ...recurrenceInput,
+        ...documentInput,
         ...(isEditing ? { recalculate_rate: recalculateRate } : {}),
       });
       return;
@@ -691,12 +725,21 @@ export default function CreateExpenseScreen() {
       split_type: splitType,
       participants: participantInput,
       ...recurrenceInput,
+      ...documentInput,
       ...(rateNeeded && expenseRate.trim() ? { expense_rate: expenseRate.trim() } : {}),
       ...(isEditing ? {
         recalculate_rate: recalculateRate
           || effectiveCurrency.trim().toUpperCase() !== editingExpense?.currency_code,
       } : {}),
     });
+  }
+
+  function applyDocumentReview(review: ReviewedScan) {
+    if (review.category) setCategory(review.category);
+    setDescription(review.description); setAmount(review.amount); setCurrency(review.currency); setCurrencyTouched(true); setOccurredOn(review.date);
+    setDocumentIds(ids => [...new Set([...ids, review.documentId])]); setAppliedScanId(review.scanId); setPaymentConfirmed(review.paymentConfirmed);
+    setItemSplit(destination === 'personal' ? null : review.itemSplit);
+    setFormError(null);
   }
 
   const contextError = expenseQuery.error ?? groupQuery.error ?? placeholdersQuery.error ?? friendsQuery.error;
@@ -726,12 +769,11 @@ export default function CreateExpenseScreen() {
             </AnimatedPressable></View>
           <View style={styles.headerSpacer} />
         </View>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        <KeyboardSafeView
           style={styles.flex}>
           <ScrollView
             contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
+            keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}>
             {contextError ? <QueryErrorCard title="Expense details couldn’t load" error={contextError} onRetry={() => void retryContext()} retrying={groupQuery.isFetching || expenseQuery.isFetching || placeholdersQuery.isFetching || friendsQuery.isFetching} /> : null}
             {draftRequiresDecision && savedDraft ? (
@@ -790,6 +832,19 @@ export default function CreateExpenseScreen() {
             {isEditing && expenseQuery.isLoading ? (
               <ThemedText themeColor="textSecondary">Loading expense…</ThemedText>
             ) : null}
+            {!draftRequiresDecision ? <ExpenseDocuments expenseId={isEditing ? expenseId : undefined} documentIds={documentIds}
+              onBusyChange={setDocumentsBusy} initialScanId={params.scanId ? Number(params.scanId) : undefined}
+              onDocumentsChange={ids => { setDocumentIds(ids); if (ids.length < documentIds.length) setAppliedScanId(null); }} onApply={applyDocumentReview} /> : null}
+            {itemSplit ? <View style={{ gap: 8 }}>
+              <HeaderAction onPress={() => setShowItemEditor(true)}><ThemedText themeColor="interactive">Review item split · {itemSplit.items.length} items</ThemedText></HeaderAction>
+              <HeaderAction onPress={() => { setItemSplit(null); setSplitType('equal'); }}><ThemedText themeColor="interactive">Switch to a normal split</ThemedText></HeaderAction>
+            </View> : null}
+            {showItemEditor && itemSplit ? <ItemSplitEditor split={itemSplit} participants={participants} total={previewAmount ?? 0} currency={effectiveCurrency}
+              onClose={() => setShowItemEditor(false)} onApply={(split, amounts) => {
+                setItemSplit(split); setSplitType('exact');
+                setParticipantOverrides(participants.map(person => ({ ...person, selected: person.selected || amounts[person.key] > 0,
+                  value: minorAmountInput(amounts[person.key], effectiveCurrency) })));
+              }} /> : null}
             <View style={styles.moneySection}>
               <ThemedText style={styles.moneyLabel} themeColor="textSecondary">Amount</ThemedText>
               <View style={styles.moneyInputWrap}>
@@ -884,49 +939,51 @@ export default function CreateExpenseScreen() {
                         <ThemedText style={styles.headerTitle}>Add someone</ThemedText>
                         <View style={styles.headerSpacer} />
                       </View>
-                      <ScrollView contentContainerStyle={styles.guestCard} keyboardShouldPersistTaps="handled">
-                        <ThemedText style={styles.infoCopy} themeColor="textSecondary">
-                          Add their contact so they can claim this expense history later.
-                        </ThemedText>
-                        <FormField
-                          autoCapitalize="words"
-                          autoFocus
-                          label="Name"
-                          onChangeText={setGuestName}
-                          placeholder="Sarah"
-                          value={guestName}
-                        />
-                        <View style={styles.segmentRow}>
-                          <ChoiceChip
-                            active={guestContactType === 'email'}
-                            label="Email"
-                            onPress={() => setGuestContactType('email')}
-                          />
-                          <ChoiceChip
-                            active={guestContactType === 'phone'}
-                            label="Phone"
-                            onPress={() => setGuestContactType('phone')}
-                          />
-                        </View>
-                        <FormField
-                          autoCapitalize="none"
-                          keyboardType={guestContactType === 'email' ? 'email-address' : 'phone-pad'}
-                          label={guestContactType === 'email' ? 'Email address' : 'Phone number'}
-                          onChangeText={setGuestContactValue}
-                          placeholder={guestContactType === 'email' ? 'sarah@example.com' : '+960 700-0000'}
-                          value={guestContactValue}
-                        />
-                        {placeholderMutation.error ? (
-                          <ThemedText accessibilityLiveRegion="polite" themeColor="danger">
-                            {errorMessage(placeholderMutation.error)}
+                      <KeyboardSafeView style={styles.flex}>
+                        <ScrollView contentContainerStyle={styles.guestCard} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+                          <ThemedText style={styles.infoCopy} themeColor="textSecondary">
+                            Add their contact so they can claim this expense history later.
                           </ThemedText>
-                        ) : null}
-                        <PrimaryButton
-                          label="Add person"
-                          loading={placeholderMutation.isPending}
-                          onPress={saveGuest}
-                        />
-                      </ScrollView>
+                          <FormField
+                            autoCapitalize="words"
+                            autoFocus
+                            label="Name"
+                            onChangeText={setGuestName}
+                            placeholder="Sarah"
+                            value={guestName}
+                          />
+                          <View style={styles.segmentRow}>
+                            <ChoiceChip
+                              active={guestContactType === 'email'}
+                              label="Email"
+                              onPress={() => setGuestContactType('email')}
+                            />
+                            <ChoiceChip
+                              active={guestContactType === 'phone'}
+                              label="Phone"
+                              onPress={() => setGuestContactType('phone')}
+                            />
+                          </View>
+                          <FormField
+                            autoCapitalize="none"
+                            keyboardType={guestContactType === 'email' ? 'email-address' : 'phone-pad'}
+                            label={guestContactType === 'email' ? 'Email address' : 'Phone number'}
+                            onChangeText={setGuestContactValue}
+                            placeholder={guestContactType === 'email' ? 'sarah@example.com' : '+960 700-0000'}
+                            value={guestContactValue}
+                          />
+                          {placeholderMutation.error ? (
+                            <ThemedText accessibilityLiveRegion="polite" themeColor="danger">
+                              {errorMessage(placeholderMutation.error)}
+                            </ThemedText>
+                          ) : null}
+                          <PrimaryButton
+                            label="Add person"
+                            loading={placeholderMutation.isPending}
+                            onPress={saveGuest}
+                          />
+                        </ScrollView>
+                      </KeyboardSafeView>
                     </SafeAreaView>
                   </ThemedView>
                 </Modal>
@@ -936,7 +993,7 @@ export default function CreateExpenseScreen() {
             {destinationChosen && destination !== 'personal' ? <>
               <View>
               <ExpenseOptionRow label="Paid by" value={multiplePayers ? `${participants.filter(p => (parseDecimalToInteger(p.paidValue ?? '', previewFractionDigits) ?? 0) > 0).length} people` : effectivePayerKey === `user:${user.id}` ? 'You' : payerName ?? 'Choose payer'} icon={{ ios: 'person', android: 'person', web: 'person' }} onPress={() => setShowPayerEditor(true)} />
-              <ExpenseOptionRow label="Split" value={`${splitType === 'equal' ? 'Equally' : splitOptions.find(option => option.value === splitType)?.label} · ${selectedParticipants.length} ${selectedParticipants.length === 1 ? 'person' : 'people'}`} icon={{ ios: 'person.2', android: 'group', web: 'group' }} onPress={() => setShowSplitEditor(true)} />
+              <ExpenseOptionRow label="Split" value={`${splitType === 'equal' ? 'Equally' : splitOptions.find(option => option.value === splitType)?.label} · ${selectedParticipants.length} ${selectedParticipants.length === 1 ? 'person' : 'people'}`} icon={{ ios: 'person.2', android: 'group', web: 'group' }} onPress={() => itemSplit ? setShowItemEditor(true) : setShowSplitEditor(true)} />
               {splitType === 'equal' && previewAllocations.size > 0 ? <ThemedText themeColor="textSecondary" style={styles.helper}>{formatMoney(Math.min(...previewAllocations.values()), previewCurrency)}{Math.max(...previewAllocations.values()) !== Math.min(...previewAllocations.values()) ? `–${formatMoney(Math.max(...previewAllocations.values()), previewCurrency)}` : ''} per person</ThemedText> : null}
               </View>
               <ExpenseEditorSheet title="Paid by" visible={showPayerEditor} onClose={() => setShowPayerEditor(false)}>
@@ -969,7 +1026,7 @@ export default function CreateExpenseScreen() {
                 <SectionLabel label="Who is this expense for?" />
                 <ThemedText themeColor="textSecondary">Uncheck anyone who does not owe a share, including yourself.</ThemedText>
                 <ExpenseOptionRow label="Split method" value={splitOptions.find(option => option.value === splitType)!.label} onPress={() => setShowSplitMethods(value => !value)} expanded={showSplitMethods} />
-                {showSplitMethods ? splitOptions.map(option => <ExpenseSelectionRow key={option.value} label={option.label} selected={splitType === option.value} onPress={() => { setSplitType(option.value); setParticipantOverrides((current) => (current ?? participants).map(item => ({ ...item, value: '' }))); setShowSplitMethods(false); }} />) : null}
+                {showSplitMethods ? splitOptions.map(option => <ExpenseSelectionRow key={option.value} label={option.label} selected={splitType === option.value} onPress={() => { setItemSplit(null); setSplitType(option.value); setParticipantOverrides((current) => (current ?? participants).map(item => ({ ...item, value: '' }))); setShowSplitMethods(false); }} />) : null}
                 {splitType === 'exact' || splitType === 'percentage' ? <View style={{ gap: 8 }}>
                   <ThemedText accessibilityLiveRegion="polite" themeColor={splitRemainder !== null && splitRemainder < 0 ? 'danger' : 'textSecondary'}>
                     {splitRemainder === null ? 'Enter valid amounts for the split' : splitRemainder === 0 ? 'All assigned' : `${splitType === 'percentage' ? `${Math.abs(splitRemainder) / 100}%` : formatMoney(Math.abs(splitRemainder), previewCurrency)} ${splitRemainder < 0 ? 'over the total' : 'remaining to assign'}`}
@@ -1095,14 +1152,14 @@ export default function CreateExpenseScreen() {
               </ThemedText>
             ) : null}
             <PrimaryButton
-              disabled={requiredContextUnavailable || (destination === 'group' && groupQuery.isLoading) || (isEditing && expenseQuery.isLoading)}
+              disabled={documentsBusy || requiredContextUnavailable || (destination === 'group' && groupQuery.isLoading) || (isEditing && expenseQuery.isLoading)}
               label={isEditing ? 'Save changes' : 'Add expense'}
               loadingLabel="Saving expense…"
               loading={mutation.isPending}
               onPress={submit}
             />
           </PlatformMaterial>
-        </KeyboardAvoidingView>
+        </KeyboardSafeView>
       </SafeAreaView>
     </ThemedView>
   );

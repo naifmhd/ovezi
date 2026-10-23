@@ -169,6 +169,7 @@ class ExpenseController extends Controller
                 : SplitType::Equal,
             'participants' => $participants,
             'expense_rate' => $validated['expense_rate'] ?? null,
+            ...array_intersect_key($validated, array_flip(['document_ids', 'applied_scan_id', 'payment_confirmed', 'expected_version', 'item_split'])),
         ]);
 
         return ExpenseResource::make($expense->load([
@@ -208,6 +209,7 @@ class ExpenseController extends Controller
                 : SplitType::Equal,
             'participants' => $participants,
             'expense_rate' => $validated['expense_rate'] ?? null,
+            ...array_intersect_key($validated, array_flip(['document_ids', 'applied_scan_id', 'payment_confirmed', 'expected_version', 'item_split'])),
             'recalculate_rate' => (bool) ($validated['recalculate_rate'] ?? false),
         ]);
 

@@ -90,6 +90,48 @@ domain and use the public URLs above in Google Auth Platform's branding settings
 Keep the previous hostname serving existing app versions and previously issued signed
 links during the migration; redirecting signed URLs to a different host can invalidate them.
 
+## Receipt and invoice scanning
+
+The app supports private image/PDF attachments before or after saving an expense. Optional
+reading uses OCR.space Engine 2 and Groq `openai/gpt-oss-20b`. Applying suggestions always
+requires payment confirmation and a normal expense save; uploads alone do not affect balances.
+
+Deployment setup:
+
+1. Run `php artisan migrate --force` during the release. Existing receipt photos are retained
+   and migrated into the document list.
+2. Set `OCR_SPACE_API_KEY` and `GROQ_API_KEY` in backend secrets, using free accounts.
+   Keep both keys out of the mobile app. `DOCUMENT_SCANNING_ENABLED=false` disables reading
+   while preserving attachments and manual entry. Restart workers after configuration changes.
+3. Run a continuous default queue worker, with a timeout below the queue retry interval:
+   `php artisan queue:work --queue=default --timeout=180 --tries=2`.
+   Set `DB_QUEUE_RETRY_AFTER=240` or `REDIS_QUEUE_RETRY_AFTER=240` as applicable.
+   Avoid the synchronous queue driver for production scans.
+4. Enable the Laravel scheduler (`php artisan schedule:run` every minute). It purges unattached
+   documents after 48 hours and expired quota windows hourly.
+5. Install PHP GD/EXIF and Poppler (`pdfinfo`, `pdftotext`, `pdftoppm`) in the worker runtime.
+   HEIC conversion also needs ImageMagick with HEIC support. Binary paths can be set using
+   `PDFINFO_BINARY`, `PDFTOTEXT_BINARY`, `PDFTOPPM_BINARY`, and `IMAGEMAGICK_BINARY`.
+   Missing converters produce a manual-entry fallback and retain the original attachment.
+6. Keep `RECEIPTS_DISK` private and accessible to both web and workers. Build a new mobile
+   binary to include `expo-document-picker`; an OTA update alone cannot add that native module.
+
+Stored files are limited to 10 MB, five per expense. Scan copies fit the free 1 MB / three-page
+OCR allowance. Embedded PDF text avoids an OCR request. Default fair use is 20 pages per user
+per month (`DOCUMENT_SCAN_MONTHLY_PAGES`); shared budgets reserve tokens atomically and settle
+successful requests using actual usage. Failed requests retain reservations. Groq daily token
+budget defaults to 190,000 (`DOCUMENT_SCAN_DAILY_TOKENS`). OCR has conservative 450/day and
+24,000/month application caps. Provider limits and other clients sharing the same account may
+reduce capacity; rate limits are surfaced as waiting/retry states. There is no paid-model or
+paid-OCR fallback, and the backend cannot detect an account billing-plan change.
+
+Before rollout, test live keys on representative printed receipts and invoices, including
+multi-page PDFs and local MVR documents. The default provider tests use synthetic responses. Opt-in live smoke tests use backend
+keys and synthetic receipts with an isolated in-memory database:
+`RUN_LIVE_RECEIPT_SCAN=1 php artisan test --compact tests/Feature/Http/Controllers/Api/V1/LiveReceiptScanningTest.php`.
+They exercise photo, scanned-PDF and embedded-text PDF extraction plus reviewed saving;
+they consume provider quota and do not establish general OCR accuracy or native camera/keyboard behavior.
+
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).

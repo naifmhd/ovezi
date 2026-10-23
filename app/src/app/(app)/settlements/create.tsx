@@ -1,3 +1,4 @@
+import { KeyboardSafeView } from '@/components/keyboard-safe-view';
 import { HeaderAction } from '@/components/ui/header-action';
 import { Disclosure } from '@/components/ui/disclosure';
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
@@ -5,7 +6,7 @@ import { ChoiceChip } from '@/components/ui/choice-chip';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FormField } from '@/components/auth/form-field';
@@ -150,10 +151,10 @@ export default function CreateSettlementScreen() {
           <ThemedText style={styles.headerTitle}>Record payment</ThemedText>
           <View style={styles.headerSpacer} />
         </View>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+        <KeyboardSafeView style={styles.flex}>
           <ScrollView
             contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
+            keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}>
             <ThemedView type="backgroundSelected" style={styles.infoCard}>
               <ThemedText style={styles.infoTitle}>No money moves through Ovezi</ThemedText>
@@ -251,7 +252,7 @@ export default function CreateSettlementScreen() {
               onPress={submit}
             />
           </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardSafeView>
       </SafeAreaView>
     </ThemedView>
   );

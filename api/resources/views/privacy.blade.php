@@ -18,7 +18,7 @@
             <ul>
                 <li>Account and profile information, including your name, email address, optional phone number, avatar, password credentials, and default currency.</li>
                 <li>Groups, friendships, invitations, expenses, splits, categories, settlements, recurring expenses, notes, currency preferences, and exchange-rate overrides.</li>
-                <li>Images you choose to upload, such as group photos and receipt images.</li>
+                <li>Images you choose to upload, such as group photos, receipts, bills and invoices, including uploaded PDFs.</li>
                 <li>Support requests and other communications you send to us.</li>
             </ul>
             <h3>Information about other people</h3>
@@ -48,6 +48,7 @@
             <p>Lending records may contain a name, optional email, loans, original currencies, repayments, and notes. Private lending does not require the other person to have an account. Adding an email alone does not share records: the author selects loans to share, and the recipient must verify that email and accept the connection. Both people then see those loans and their repayment history. Private notes remain visible only to their author. Lending contacts are not claimable placeholders.</p>
             <p>Group members can see the group’s members, expenses, splits, settlements, balances, and activity. People involved in a direct expense or settlement can see the records relevant to them.</p>
             <p>We use service providers to operate Ovezi, including providers for cloud hosting and storage, authentication, email delivery, push notifications, crash reporting, and currency-rate data. They may process only the information needed to provide their services to us.</p>
+            <p>Document reading is optional. When you select Read document, OCR.space processes the selected images or PDF pages when OCR is needed, and Groq processes extracted text to suggest expense details. Uploading alone does not send the document to these providers. Suggestions require your review before saving a financial change. Attached documents follow the expense’s visibility rules; unattached drafts are private and expire after 48 hours.</p>
             <p>We may disclose information when required by law, to protect the rights and safety of users or others, or as part of a business transfer. We do not sell personal information or share it for cross-context behavioral advertising.</p>
         </section>
 

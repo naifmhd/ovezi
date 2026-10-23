@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\ActivityLog;
+use App\Models\DocumentScan;
 use App\Models\Expense;
+use App\Models\ExpenseDocument;
 use App\Models\Friendship;
 use App\Models\GroupInvite;
 use App\Models\GroupMember;
@@ -59,6 +61,8 @@ class PersonalDataExporter
             ])->all(),
             'lending' => $this->lending($user),
             'expenses' => $this->expenses($user),
+            'draft_documents' => ExpenseDocument::where('user_id', $user->id)->whereNull('expense_id')->get(['id', 'filename', 'mime_type', 'bytes', 'created_at'])->toArray(),
+            'document_scans' => DocumentScan::where('user_id', $user->id)->get()->map(fn ($scan) => $scan->only(['id', 'expense_document_id', 'status', 'first_page', 'last_page', 'result', 'created_at', 'applied_at']))->all(),
             'recurring_expenses' => $this->recurringExpenses($user),
             'settlements' => $this->settlements($user),
             'created_group_invitations' => $this->groupInvitations($user),
@@ -161,7 +165,7 @@ class PersonalDataExporter
                         ->orWhereHas('placeholder', fn (Builder $placeholder): Builder => $placeholder
                             ->where('claimed_by', $user->id)));
             })
-            ->with(['splits.user:id,name', 'splits.placeholder:id,name'])
+            ->with(['splits.user:id,name', 'splits.placeholder:id,name', 'documents'])
             ->oldest('id')
             ->get()
             ->map(fn (Expense $expense): array => [
@@ -182,6 +186,8 @@ class PersonalDataExporter
                 'description' => $expense->description,
                 'category' => $expense->category,
                 'receipt_image_path' => $expense->receipt_image_path,
+                'item_split' => $expense->item_split,
+                'documents' => $expense->documents->map(fn ($document) => $document->only(['id', 'filename', 'mime_type', 'bytes', 'created_at']))->all(),
                 'occurred_at' => $expense->occurred_at->toIso8601String(),
                 'created_by' => $expense->created_by,
                 'deleted_at' => $expense->deleted_at?->toIso8601String(),

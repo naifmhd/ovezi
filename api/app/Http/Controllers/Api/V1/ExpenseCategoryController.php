@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 
 class ExpenseCategoryController extends Controller
 {
-    private const DEFAULTS = ['Food', 'Transport', 'Home', 'Travel', 'Other'];
+    public const DEFAULTS = ['Food', 'Transport', 'Home', 'Travel', 'Other'];
 
     public function index(Request $request): JsonResponse
     {

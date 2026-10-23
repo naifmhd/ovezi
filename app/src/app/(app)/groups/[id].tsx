@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityRow } from '@/components/activity-row';
 import { ExpenseRow } from '@/components/expense-row';
 import { GroupAvatar } from '@/components/group-avatar';
+import { GroupSpending } from '@/components/group-spending';
 import { QueryErrorCard } from '@/components/query-error-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -22,7 +23,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { fetchActivity } from '@/lib/activity-api';
 import { fetchExpenses } from '@/lib/expenses-api';
 import { formatMoney, minorAmountInput } from '@/lib/format';
-import { fetchGroup, fetchGroupBalances, fetchGroupHistoryCsv } from '@/lib/groups-api';
+import { fetchGroup, fetchGroupBalances, fetchGroupHistoryCsv, fetchGroupSpending } from '@/lib/groups-api';
 import { selectionHaptic } from '@/lib/haptics';
 import { shareCsv, shareGroupHistoryPdf } from '@/lib/share-text-file';
 import { useAuthStore } from '@/stores/auth-store';
@@ -57,6 +58,11 @@ export default function GroupDetailScreen() {
     enabled: validId,
   });
   const group = groupQuery.data;
+  const spendingQuery = useQuery({
+    queryKey: ['expenses', 'group-spending', groupId],
+    queryFn: () => fetchGroupSpending(token, groupId),
+    enabled: validId,
+  });
   const exportMutation = useMutation({
     mutationFn: async (format: 'csv' | 'pdf') => {
       const groupName = group?.name ?? 'Ovezi group';
@@ -84,7 +90,7 @@ export default function GroupDetailScreen() {
     ?? expensesQuery.error
     ?? exportMutation.error;
   const refreshing =
-    groupQuery.isRefetching || balancesQuery.isRefetching || activityQuery.isRefetching || expensesQuery.isRefetching;
+    groupQuery.isRefetching || balancesQuery.isRefetching || activityQuery.isRefetching || expensesQuery.isRefetching || spendingQuery.isRefetching;
 
   async function refresh() {
     await Promise.all([
@@ -92,6 +98,7 @@ export default function GroupDetailScreen() {
       balancesQuery.refetch(),
       activityQuery.refetch(),
       expensesQuery.refetch(),
+      spendingQuery.refetch(),
     ]);
   }
 
@@ -127,6 +134,7 @@ export default function GroupDetailScreen() {
 
         <View style={styles.scrollFrame}>
           <AppGroupContent
+            spending={<GroupSpending spending={spendingQuery.data} pending={spendingQuery.isPending} error={spendingQuery.error} refreshing={spendingQuery.isFetching} onRetry={() => void spendingQuery.refetch()} />}
             completion={group && !groupQuery.isError && (group.is_archived || (!balancesQuery.isFetching && !balancesQuery.isError && !expensesQuery.isError && isGroupSettled(balances) && (expensesQuery.data?.data.length ?? 0) > 0)) ? <GroupCompletion key={groupId} groupId={groupId} isOwner={isOwner} archived={group.is_archived} /> : null}
             activity={activityQuery.data?.data ?? []}
             balance={currentBalance}
@@ -149,6 +157,7 @@ export default function GroupDetailScreen() {
 }
 
 type ContentProps = {
+  spending: React.ReactNode;
   completion: React.ReactNode;
   group: Awaited<ReturnType<typeof fetchGroup>> | undefined;
   currency: string | undefined;
@@ -166,6 +175,7 @@ type ContentProps = {
 };
 
 function AppGroupContent({
+  spending,
   completion,
   group,
   currency,
@@ -246,6 +256,7 @@ function AppGroupContent({
             ) : null}
           </View>
 
+          {spending}
           <View style={styles.sectionHeader}>
             <SectionTitle title="Recent expenses" inline />
             <AnimatedPressable accessibilityLabel="View all group expenses" style={styles.headerTouch} onPress={() => router.push({ pathname: '/(app)/expenses', params: { groupId: group.id, groupName: group.name } })}><ThemedText themeColor="interactive">View all</ThemedText></AnimatedPressable>
@@ -295,7 +306,7 @@ function AppGroupContent({
                         </ThemedText>
                       </View>
                       <View style={styles.settlementAction}>
-                        <ThemedText style={styles.settlementAmount} themeColor="primary">
+                        <ThemedText style={styles.settlementAmount} themeColor="interactive">
                           {formatMoney(settlement.amount_minor, currency)}
                         </ThemedText>
                         {canRecord ? (
@@ -310,7 +321,7 @@ function AppGroupContent({
                                 amount: minorAmountInput(settlement.amount_minor, currency),
                               },
                             })}>
-                            <ThemedText style={styles.recordLink} themeColor="primary">
+                            <ThemedText style={styles.recordLink} themeColor="interactive">
                               Record
                             </ThemedText>
                           </Pressable>

@@ -12,6 +12,7 @@ use App\Models\Placeholder;
 use App\Models\User;
 use App\Services\ExchangeRateResolver;
 use App\Services\ExpenseAllocation;
+use App\Services\ExpenseDocuments;
 use App\Services\MoneyConverter;
 use App\Services\ResolvedExchangeRate;
 use App\SplitType;
@@ -43,6 +44,19 @@ class UpdateExpense
      * } $data
      */
     public function execute(User $editor, Expense $expense, array $data): Expense
+    {
+        return DB::transaction(function () use ($editor, $expense, $data): Expense {
+            $expense = Expense::whereKey($expense->id)->lockForUpdate()->firstOrFail();
+            $documents = app(ExpenseDocuments::class);
+            $data = $documents->prepare($editor, $expense, $data);
+            $expense = $this->persist($editor, $expense, $data);
+            $documents->attach($expense, $data);
+
+            return $expense;
+        }, 3);
+    }
+
+    private function persist(User $editor, Expense $expense, array $data): Expense
     {
         if ($data['amount_minor'] <= 0) {
             throw ValidationException::withMessages(['amount_minor' => 'The expense amount must be greater than zero.']);
@@ -132,6 +146,7 @@ class UpdateExpense
                 'exchange_rate_effective_date' => $resolvedRate->effectiveDate,
                 'description' => $data['description'],
                 'category' => $data['category'] ?? null,
+                'item_split' => $data['item_split'] ?? null,
                 'occurred_at' => $data['occurred_at'],
             ]);
 

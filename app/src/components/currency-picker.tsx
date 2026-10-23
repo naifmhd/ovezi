@@ -1,3 +1,4 @@
+import { KeyboardSafeView } from '@/components/keyboard-safe-view';
 import { useQuery } from '@tanstack/react-query';
 import { TextInput } from '@/components/ui/text-input';
 import { SymbolView } from 'expo-symbols';
@@ -138,47 +139,49 @@ export function CurrencyPicker({
               value={search}
             />
           </View>
-          <FlatList
-            contentContainerStyle={styles.list}
-            data={currencies}
-            keyboardShouldPersistTaps="handled"
-            keyExtractor={(currency) => currency.code}
-            renderItem={({ item }) => {
-              const active = item.code === normalizedValue;
-              const tone = currencyTone(item.code, theme);
-              return (
-                <AnimatedPressable
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: active }}
-                  onPress={() => {
-                    selectionHaptic();
-                    onChange(item.code);
-                    close();
-                  }}
-                  style={[
-                    styles.currencyRow,
-                    { backgroundColor: active ? theme.surfaceSubtle : theme.surface },
-                  ]}>
-                  <View style={[styles.currencySymbol, { backgroundColor: tone.background }]}>
-                    <ThemedText style={[styles.currencySymbolText, { color: tone.foreground }]}>
-                      {item.symbol ?? item.code.slice(0, 1)}
-                    </ThemedText>
-                  </View>
-                  <View style={styles.triggerCopy}>
-                    <ThemedText style={styles.currencyName}>{item.name}</ThemedText>
-                    <ThemedText style={styles.currencyCode} themeColor="textSecondary">{item.code}</ThemedText>
-                  </View>
-                  {active ? (
-                    <SymbolView
-                      name={{ ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' }}
-                      size={22}
-                      tintColor={theme.positive}
-                    />
-                  ) : null}
-                </AnimatedPressable>
-              );
-            }}
-          />
+          <KeyboardSafeView style={{ flex: 1 }}>
+            <FlatList
+              contentContainerStyle={styles.list}
+              data={currencies}
+              keyboardShouldPersistTaps="handled"
+              keyExtractor={(currency) => currency.code}
+              renderItem={({ item }) => {
+                const active = item.code === normalizedValue;
+                const tone = currencyTone(item.code, theme);
+                return (
+                  <AnimatedPressable
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: active }}
+                    onPress={() => {
+                      selectionHaptic();
+                      onChange(item.code);
+                      close();
+                    }}
+                    style={[
+                      styles.currencyRow,
+                      { backgroundColor: active ? theme.surfaceSubtle : theme.surface },
+                    ]}>
+                    <View style={[styles.currencySymbol, { backgroundColor: tone.background }]}>
+                      <ThemedText style={[styles.currencySymbolText, { color: tone.foreground }]}>
+                        {item.symbol ?? item.code.slice(0, 1)}
+                      </ThemedText>
+                    </View>
+                    <View style={styles.triggerCopy}>
+                      <ThemedText style={styles.currencyName}>{item.name}</ThemedText>
+                      <ThemedText style={styles.currencyCode} themeColor="textSecondary">{item.code}</ThemedText>
+                    </View>
+                    {active ? (
+                      <SymbolView
+                        name={{ ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' }}
+                        size={22}
+                        tintColor={theme.positive}
+                      />
+                    ) : null}
+                  </AnimatedPressable>
+                );
+              }}
+            />
+          </KeyboardSafeView>
         </SafeAreaView>
       </Modal>
     </View>

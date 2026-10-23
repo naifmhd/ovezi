@@ -144,6 +144,15 @@ export type GroupBalances = {
   suggested_settlements: { from: string; to: string; amount_minor: number }[];
 };
 
+export type GroupSpending = {
+  group_id: number;
+  currency_code: string;
+  total_minor: number;
+  your_share_minor: number;
+  expense_count: number;
+  categories: { category: string | null; expense_count: number; total_minor: number }[];
+};
+
 export type DirectBalance = {
   participant: {
     key: string;
@@ -201,6 +210,8 @@ export type ExpenseSplit = {
 };
 
 export type Expense = {
+  lock_version?: number;
+  item_split?: import('@/lib/expense-documents-api').ItemSplit | null;
   id: number;
   recurring_expense_id: number | null;
   recurring_occurrence_on: string | null;

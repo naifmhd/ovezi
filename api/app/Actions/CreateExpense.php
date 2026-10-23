@@ -13,6 +13,7 @@ use App\Models\Placeholder;
 use App\Models\User;
 use App\Services\ExchangeRateResolver;
 use App\Services\ExpenseAllocation;
+use App\Services\ExpenseDocuments;
 use App\Services\MoneyConverter;
 use App\SplitType;
 use Carbon\CarbonImmutable;
@@ -45,6 +46,18 @@ class CreateExpense
      * } $data
      */
     public function execute(User $creator, array $data): Expense
+    {
+        return DB::transaction(function () use ($creator, $data): Expense {
+            $documents = app(ExpenseDocuments::class);
+            $data = $documents->prepare($creator, null, $data);
+            $expense = $this->persist($creator, $data);
+            $documents->attach($expense, $data);
+
+            return $expense;
+        }, 3);
+    }
+
+    private function persist(User $creator, array $data): Expense
     {
         if ($data['amount_minor'] <= 0) {
             throw ValidationException::withMessages(['amount_minor' => 'The expense amount must be greater than zero.']);
@@ -122,6 +135,7 @@ class CreateExpense
                 'exchange_rate_effective_date' => $resolvedRate->effectiveDate,
                 'description' => $data['description'],
                 'category' => $data['category'] ?? null,
+                'item_split' => $data['item_split'] ?? null,
                 'receipt_image_path' => $data['receipt_image_path'] ?? null,
                 'occurred_at' => $data['occurred_at'],
                 'created_by' => $creator->id,

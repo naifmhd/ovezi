@@ -98,6 +98,12 @@ class StoreExpenseRequest extends FormRequest
                 'regex:/^\d{1,12}(\.\d{1,12})?$/',
             ],
             'confirmed_duplicate' => ['sometimes', 'boolean'],
+            'document_ids' => ['sometimes', 'array', 'max:5'],
+            'document_ids.*' => ['required', 'integer', 'distinct', 'min:1'],
+            'applied_scan_id' => ['nullable', 'integer', 'min:1'],
+            'payment_confirmed' => ['sometimes', 'boolean'],
+            'expected_version' => ['nullable', 'integer', 'min:1'],
+            'item_split' => ['sometimes', 'nullable', 'array'],
         ];
     }
 

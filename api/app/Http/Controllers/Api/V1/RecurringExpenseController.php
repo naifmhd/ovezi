@@ -118,6 +118,7 @@ class RecurringExpenseController extends Controller
                     : SplitType::Equal,
                 'participants' => $participants,
                 'expense_rate' => $validated['expense_rate'] ?? null,
+                ...array_intersect_key($validated, array_flip(['document_ids', 'applied_scan_id', 'payment_confirmed', 'item_split'])),
             ],
             RecurrenceFrequency::from($validated['frequency']),
             isset($validated['ends_on']) ? CarbonImmutable::parse($validated['ends_on']) : null,

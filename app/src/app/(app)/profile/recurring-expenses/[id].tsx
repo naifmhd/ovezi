@@ -1,8 +1,9 @@
+import { KeyboardSafeView } from '@/components/keyboard-safe-view';
 import { BackButton } from '@/components/ui/back-button';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FormField } from '@/components/auth/form-field';
@@ -141,8 +142,8 @@ export default function EditRecurringExpenseScreen() {
           <ThemedText style={styles.headerTitle}>Edit future expenses</ThemedText>
           <View style={styles.headerSpacer} />
         </View>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <KeyboardSafeView style={styles.flex}>
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
             {scheduleQuery.error ? (
               <QueryErrorCard
                 error={scheduleQuery.error}
@@ -229,7 +230,7 @@ export default function EditRecurringExpenseScreen() {
               </>
             ) : null}
           </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardSafeView>
       </SafeAreaView>
     </ThemedView>
   );

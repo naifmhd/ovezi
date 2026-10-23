@@ -1,11 +1,9 @@
+import { Disclosure } from '@/components/ui/disclosure';
+import { ExpenseDocuments } from '@/components/expense-documents';
 import { BackButton } from '@/components/ui/back-button';
 import { expenseNetForUser, expensePayerLabel } from '@/lib/expense-impact';
 import { HeaderAction } from '@/components/ui/header-action';
-import { Disclosure } from '@/components/ui/disclosure';
-import { useReducedMotion } from 'react-native-reanimated';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -18,10 +16,8 @@ import { Spacing } from '@/constants/theme';
 import { errorMessage } from '@/lib/api-client';
 import {
   deleteExpense,
-  deleteExpenseReceipt,
   fetchExpense,
   restoreExpense,
-  uploadExpenseReceipt,
 } from '@/lib/expenses-api';
 import { formatMoney } from '@/lib/format';
 import { fetchGroup } from '@/lib/groups-api';
@@ -41,8 +37,6 @@ export default function ExpenseDetailScreen() {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deletedAt, setDeletedAt] = useState<number | null>(null);
   const [undoSeconds, setUndoSeconds] = useState(30);
-  const [receiptSelectionError, setReceiptSelectionError] = useState<string | null>(null);
-  const [receiptVersion, setReceiptVersion] = useState(0);
   const validExpenseId = Number.isInteger(expenseId) && expenseId > 0;
   const expenseQuery = useQuery({
     queryKey: ['expense', expenseId],
@@ -68,6 +62,7 @@ export default function ExpenseDetailScreen() {
       setUndoSeconds(30);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['expenses'] }),
+        queryClient.invalidateQueries({ queryKey: ['group-spending'] }),
         queryClient.invalidateQueries({ queryKey: ['activity'] }),
         queryClient.invalidateQueries({ queryKey: ['group-balances'] }),
         queryClient.invalidateQueries({ queryKey: ['dashboard-balances'] }),
@@ -82,83 +77,13 @@ export default function ExpenseDetailScreen() {
       queryClient.setQueryData(['expense', expenseId], restoredExpense);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['expenses'] }),
+        queryClient.invalidateQueries({ queryKey: ['group-spending'] }),
         queryClient.invalidateQueries({ queryKey: ['activity'] }),
         queryClient.invalidateQueries({ queryKey: ['group-balances'] }),
         queryClient.invalidateQueries({ queryKey: ['dashboard-balances'] }),
       ]);
     },
   });
-  const receiptDeleteMutation = useMutation({
-    mutationFn: () => deleteExpenseReceipt(token, expenseId),
-    onSuccess: async () => {
-      setReceiptVersion(Date.now());
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['expense', expenseId] }),
-        queryClient.invalidateQueries({ queryKey: ['expenses'] }),
-        queryClient.invalidateQueries({ queryKey: ['activity'] }),
-      ]);
-    },
-  });
-  const receiptUploadMutation = useMutation({
-    mutationFn: (receipt: ImagePicker.ImagePickerAsset) => uploadExpenseReceipt(
-      token,
-      expenseId,
-      receipt,
-    ),
-    onSuccess: async (updatedExpense) => {
-      setReceiptSelectionError(null);
-      setReceiptVersion(Date.now());
-      queryClient.setQueryData(['expense', expenseId], updatedExpense);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['expenses'] }),
-        queryClient.invalidateQueries({ queryKey: ['activity'] }),
-      ]);
-    },
-  });
-
-  async function selectReceipt(source: 'camera' | 'library') {
-    setReceiptSelectionError(null);
-    receiptUploadMutation.reset();
-
-    try {
-      const permission = source === 'camera'
-        ? await ImagePicker.requestCameraPermissionsAsync()
-        : await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-      if (!permission.granted) {
-        setReceiptSelectionError(
-          source === 'camera'
-            ? 'Camera access is needed to photograph a receipt. You can enable it in device settings.'
-            : 'Photo access is needed to choose a receipt. You can enable it in device settings.',
-        );
-        return;
-      }
-
-      const result = source === 'camera'
-        ? await ImagePicker.launchCameraAsync({
-            allowsEditing: false,
-            mediaTypes: ['images'],
-            quality: 0.85,
-          })
-        : await ImagePicker.launchImageLibraryAsync({
-            allowsEditing: false,
-            mediaTypes: ['images'],
-            quality: 0.85,
-          });
-
-      if (result.canceled) return;
-
-      const receipt = result.assets[0];
-      if (receipt.fileSize !== undefined && receipt.fileSize > 10 * 1024 * 1024) {
-        setReceiptSelectionError('Receipt images must be 10 MB or smaller.');
-        return;
-      }
-
-      receiptUploadMutation.mutate(receipt);
-    } catch {
-      setReceiptSelectionError('Ovezi couldn’t open the image picker. Please try again.');
-    }
-  }
 
   useEffect(() => {
     if (deletedAt === null) return;
@@ -177,8 +102,7 @@ export default function ExpenseDetailScreen() {
 
   const mutationError = deleteMutation.error
     ?? restoreMutation.error
-    ?? receiptDeleteMutation.error
-    ?? receiptUploadMutation.error;
+;
 
   return (
     <ThemedView style={styles.screen}>
@@ -265,13 +189,7 @@ export default function ExpenseDetailScreen() {
                 canManage={canManage}
                 expense={expense}
                 groupName={groupQuery.data?.name}
-                onDeleteReceipt={() => receiptDeleteMutation.mutate()}
-                onSelectReceipt={(source) => void selectReceipt(source)}
-                receiptError={receiptSelectionError}
-                receiptDeleting={receiptDeleteMutation.isPending}
-                receiptUploading={receiptUploadMutation.isPending}
-                receiptVersion={receiptVersion}
-                token={token}
+
               />
             </>
           ) : null}
@@ -315,27 +233,14 @@ function ExpenseContent({
   currentUserId,
   expense,
   groupName,
-  onDeleteReceipt,
-  onSelectReceipt,
-  receiptError,
-  receiptDeleting,
-  receiptUploading,
-  receiptVersion,
-  token,
+
 }: {
   canManage: boolean;
   currentUserId: number;
   expense: Expense;
   groupName?: string;
-  onDeleteReceipt: () => void;
-  onSelectReceipt: (source: 'camera' | 'library') => void;
-  receiptError: string | null;
-  receiptDeleting: boolean;
-  receiptUploading: boolean;
-  receiptVersion: number;
-  token: string;
+
 }) {
-  const reduceMotion = useReducedMotion();
   const net = expenseNetForUser(expense, currentUserId);
   const personalImpact = expense.expense_type === 'personal' ? 'Personal tracking entry · no balance impact'
     : net > 0 ? `You are owed ${formatMoney(net, expense.currency_code)}`
@@ -404,6 +309,19 @@ function ExpenseContent({
         </>
       ) : null}
 
+      {expense.item_split ? <Disclosure title={`Item breakdown · ${expense.item_split.items.length} items`}>
+        {expense.item_split.items.map((item, index) => <View key={index} style={{ gap: 6 }}>
+          <ThemedText style={{ fontWeight: '600' }}>{item.label} · {formatMoney(item.amount_minor, expense.currency_code)}</ThemedText>
+          {item.quantity ? <ThemedText themeColor="textSecondary">Printed quantity: {item.quantity}</ThemedText> : null}
+          <ThemedText themeColor="textSecondary">{item.weights.map(owner => {
+            const person = expense.splits.find(person => owner.key === (person.user_id ? `user:${person.user_id}` : `placeholder:${person.placeholder_id}`));
+            return `${person?.name ?? 'Former participant'} (${owner.weight} shares)`;
+          }).join(', ')}</ThemedText>
+        </View>)}
+        {expense.item_split.adjustments.map((row, index) => <ThemedText key={index}>{row.label} · {formatMoney(row.amount_minor, expense.currency_code)}</ThemedText>)}
+        <ThemedText themeColor="textSecondary">Shared adjustments: {expense.item_split.adjustment_split === 'equal' ? 'equally among item owners' : 'proportional to items'}. {canManage ? 'Use Edit to change items and assignments.' : ''}</ThemedText>
+      </Disclosure> : null}
+
       {expense.currency_code !== expense.reporting_currency_code ? (
         <>
           <SectionTitle title="Conversion" />
@@ -448,69 +366,8 @@ function ExpenseContent({
           </ThemedText>
         </Pressable>
       ) : null}
-      {expense.receipt_url || canManage ? (
-        <Disclosure title={expense.receipt_url ? 'Receipt' : 'Add receipt'} initiallyOpen={Boolean(expense.receipt_url)}>
-          <ThemedView type="backgroundElement" style={styles.receiptCard}>
-            {expense.receipt_url ? (
-              <Image
-                accessibilityLabel={`Receipt for ${expense.description}`}
-                cachePolicy="memory"
-                contentFit="contain"
-                source={{
-                  uri: `${expense.receipt_url}?v=${encodeURIComponent(`${expense.updated_at}-${receiptVersion}`)}`,
-                  headers: { Authorization: `Bearer ${token}` },
-                }}
-                style={styles.receiptImage}
-                transition={reduceMotion ? 0 : 180}
-              />
-            ) : (
-              <View style={styles.receiptEmpty}>
-                <ThemedText style={styles.receiptEmptyTitle}>No receipt attached</ThemedText>
-                <ThemedText style={styles.receiptEmptyCopy} themeColor="textSecondary">
-                  Add a photo for your records. Ovezi won’t scan or process it.
-                </ThemedText>
-              </View>
-            )}
-            {canManage ? (
-              <View style={styles.receiptControls}>
-                {receiptError ? (
-                  <ThemedText style={styles.receiptError} themeColor="danger">{receiptError}</ThemedText>
-                ) : null}
-                <View style={styles.receiptActions}>
-                  <Pressable
-                    disabled={receiptUploading || receiptDeleting}
-                    onPress={() => onSelectReceipt('camera')}
-                    style={styles.receiptAction}>
-                    <ThemedText style={styles.receiptActionText} themeColor="primary">
-                      {receiptUploading ? 'Uploading…' : expense.receipt_url ? 'Retake photo' : 'Take photo'}
-                    </ThemedText>
-                  </Pressable>
-                  <Pressable
-                    disabled={receiptUploading || receiptDeleting}
-                    onPress={() => onSelectReceipt('library')}
-                    style={styles.receiptAction}>
-                    <ThemedText style={styles.receiptActionText} themeColor="primary">
-                      {expense.receipt_url ? 'Replace from photos' : 'Choose photo'}
-                    </ThemedText>
-                  </Pressable>
-                </View>
-                {expense.receipt_url ? (
-                  <Pressable
-                    disabled={receiptDeleting || receiptUploading}
-                    onPress={onDeleteReceipt}
-                    style={styles.receiptRemoveAction}>
-                    <ThemedText style={styles.receiptActionText} themeColor="danger">
-                      {receiptDeleting ? 'Removing…' : 'Remove receipt'}
-                    </ThemedText>
-                  </Pressable>
-                ) : null}
-              </View>
-            ) : null}
-          </ThemedView>
-        </Disclosure>
-      ) : null}
-
-
+      <ExpenseDocuments expenseId={expense.id} canManage={canManage} initiallyOpen
+        onReviewScan={scanId => router.push({ pathname: '/(app)/expenses/create', params: { expenseId: expense.id, scanId } })} />
     </>
   );
 }
@@ -576,17 +433,8 @@ const styles = StyleSheet.create({
   amount: { fontSize: 36, lineHeight: 46, fontWeight: '500', marginVertical: 8, fontVariant: ['tabular-nums'], textAlign: 'center' },
   impactPill: { borderRadius: 14, paddingHorizontal: 13, paddingVertical: 8, marginTop: 4 },
   impactText: { fontSize: 13, fontWeight: '600' },
-  receiptCard: { borderRadius: 16, overflow: 'hidden' },
-  receiptImage: { width: '100%', aspectRatio: 4 / 3 },
-  receiptEmpty: { minHeight: 146, alignItems: 'center', justifyContent: 'center', gap: 5, padding: 20 },
-  receiptEmptyTitle: { fontSize: 15, fontWeight: '600' },
-  receiptEmptyCopy: { fontSize: 13, lineHeight: 18, textAlign: 'center' },
-  receiptControls: { padding: 10, gap: 4 },
-  receiptActions: { flexDirection: 'row', gap: 8 },
-  receiptAction: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  receiptRemoveAction: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  receiptActionText: { fontSize: 14, fontWeight: '600' },
-  receiptError: { fontSize: 13, lineHeight: 18, textAlign: 'center', padding: 6 },
+
+
   sectionTitle: { fontSize: 17, lineHeight: 24, fontWeight: '600', marginTop: 10 },
   detailCard: { borderRadius: 16, paddingHorizontal: 16 },
   detailRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 16 },

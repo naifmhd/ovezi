@@ -16,6 +16,8 @@ class ExpenseResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'lock_version' => $this->lock_version,
+            'item_split' => $this->item_split,
             'recurring_expense_id' => $this->recurring_expense_id,
             'recurring_occurrence_on' => $this->recurring_occurrence_on,
             'expense_type' => $this->expense_type,

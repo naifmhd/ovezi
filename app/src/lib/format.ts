@@ -1,10 +1,10 @@
 import type { Activity } from '@/types/api';
 
-export function formatMoney(minorAmount: number, currencyCode: string) {
+export function formatMoney(minorAmount: number, currencyCode: string, currencyDisplay: 'narrowSymbol' | 'code' = 'narrowSymbol') {
   const formatter = new Intl.NumberFormat(undefined, {
     style: 'currency',
     currency: currencyCode,
-    currencyDisplay: 'narrowSymbol',
+    currencyDisplay,
   });
   const digits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
 

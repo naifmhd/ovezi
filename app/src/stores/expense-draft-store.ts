@@ -15,6 +15,10 @@ export type ExpenseDraftParticipant = {
 };
 
 export type ExpenseDraft = {
+  documentIds?: number[];
+  appliedScanId?: number | null;
+  paymentConfirmed?: boolean;
+  itemSplit?: import('@/lib/expense-documents-api').ItemSplit | null;
   userId: number;
   destination: ExpenseType;
   destinationChosen?: boolean;

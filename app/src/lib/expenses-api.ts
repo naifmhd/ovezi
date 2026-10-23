@@ -13,6 +13,11 @@ export type ExpenseParticipantInput = {
 };
 
 export type CreateExpenseInput = {
+  document_ids?: number[];
+  applied_scan_id?: number;
+  payment_confirmed?: boolean;
+  expected_version?: number;
+  item_split?: import('@/lib/expense-documents-api').ItemSplit | null;
   expense_type: 'group' | 'direct' | 'personal';
   group_id?: number;
   payer_user_id?: number;

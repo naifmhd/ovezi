@@ -19,7 +19,7 @@ use InvalidArgumentException;
     'payer_user_id', 'payer_placeholder_id', 'amount_minor',
     'currency_code', 'reporting_amount_minor', 'reporting_currency_code', 'exchange_rate',
     'exchange_rate_source', 'exchange_rate_effective_date', 'description', 'category',
-    'receipt_image_path', 'occurred_at', 'created_by',
+    'receipt_image_path', 'occurred_at', 'created_by', 'item_split',
 ])]
 class Expense extends Model
 {
@@ -27,6 +27,11 @@ class Expense extends Model
     use HasFactory;
 
     use SoftDeletes;
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(ExpenseDocument::class);
+    }
 
     public function group(): BelongsTo
     {
@@ -75,6 +80,9 @@ class Expense extends Model
 
     protected static function booted(): void
     {
+        static::updating(function (Expense $expense): void {
+            $expense->lock_version = (int) ($expense->getRawOriginal('lock_version') ?? 1) + 1;
+        });
         static::saving(function (Expense $expense): void {
             if (($expense->payer_user_id === null) === ($expense->payer_placeholder_id === null)) {
                 throw new InvalidArgumentException('An expense must reference exactly one payer.');
@@ -93,6 +101,8 @@ class Expense extends Model
     {
         return [
             'expense_type' => ExpenseType::class,
+            'item_split' => 'array',
+            'lock_version' => 'integer',
             'amount_minor' => 'integer',
             'reporting_amount_minor' => 'integer',
             'exchange_rate' => 'decimal:12',

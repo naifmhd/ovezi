@@ -9,7 +9,7 @@ export default function PrivacyScreen() {
         {
           title: 'Information you provide',
           paragraphs: [
-            'This includes your profile, login details, default currency, groups, expenses, settlements, friends, and any receipt images you choose to upload.',
+            'This includes your profile, login details, default currency, groups, expenses, settlements, friends, and any receipt, bill or invoice images and PDFs you choose to upload.',
             'Lending records include names, optional emails, loans, original currencies, repayments, and optional notes. A person does not need an Ovezi account for private tracking.',
             'A placeholder creator may record a name plus either an email address or phone number for someone who does not yet have an Ovezi account.',
           ],
@@ -26,6 +26,13 @@ export default function PrivacyScreen() {
             'Members of a group can see that group’s members, expenses, splits, settlements, balances, and activity. Personal “Just for me” entries are not shared and never affect Ovezi balances.',
             'Lending stays private until selected loans are explicitly shared and the recipient verifies their email and accepts the connection. Shared loans and their repayment history are visible to both people; private notes remain visible only to their author.',
             'Service providers may process limited data for hosting, authentication, email, notifications, analytics, crash reporting, currency rates, and optional receipt processing.',
+          ],
+        },
+        {
+          title: 'Optional document reading',
+          paragraphs: [
+            'Attaching a document stores it privately in Ovezi. When you choose Read document, OCR.space receives the selected image or PDF pages if OCR is needed; Groq receives extracted text to suggest fields. Review suggestions before saving. Reading never records a payment by itself.',
+            'Attached documents follow the expense’s visibility rules. Unattached drafts are private and expire after 48 hours. You can remove attachments separately from the expense.',
           ],
         },
         {

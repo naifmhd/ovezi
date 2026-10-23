@@ -1,6 +1,7 @@
+import { KeyboardSafeView } from '@/components/keyboard-safe-view';
 import { PropsWithChildren } from 'react';
 import { SymbolView } from 'expo-symbols';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useReducedMotion } from 'react-native-reanimated';
 import { ThemedText } from '@/components/themed-text';
@@ -30,7 +31,7 @@ export function ExpenseEditorSheet({ title, visible, onClose, children }: PropsW
   return <Modal visible={visible} presentationStyle="pageSheet" animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose}>
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
       <View style={styles.header}><ThemedText accessibilityRole="header" style={styles.title}>{title}</ThemedText><AnimatedPressable accessibilityRole="button" accessibilityLabel={`Done with ${title.toLowerCase()}`} onPress={onClose} style={styles.done}><ThemedText themeColor="interactive" style={{ fontWeight: '600' }}>Done</ThemedText></AnimatedPressable></View>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>{children}</ScrollView></KeyboardAvoidingView>
+      <KeyboardSafeView style={{ flex: 1 }}><ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>{children}</ScrollView></KeyboardSafeView>
     </SafeAreaView>
   </Modal>;
 }

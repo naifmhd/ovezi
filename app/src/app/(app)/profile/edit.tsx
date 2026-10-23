@@ -1,9 +1,10 @@
+import { KeyboardSafeView } from '@/components/keyboard-safe-view';
 import { BackButton } from '@/components/ui/back-button';
 import { useMutation } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FormField } from '@/components/auth/form-field';
 import { PrimaryButton } from '@/components/auth/primary-button';
@@ -17,6 +18,7 @@ import { errorMessage } from '@/lib/api-client';
 import { useAuthStore } from '@/stores/auth-store';
 
 export default function EditProfileScreen() {
+  const insets = useSafeAreaInsets();
   const user = useAuthStore((state) => state.user)!;
   const token = useAuthStore((state) => state.token)!;
   const refreshUser = useAuthStore((state) => state.refreshUser);
@@ -50,26 +52,28 @@ export default function EditProfileScreen() {
           <ThemedText style={styles.headerTitle}>Edit profile</ThemedText>
           <View style={styles.headerSpacer} />
         </View>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.content}>
-          <FormField
-            autoCapitalize="words"
-            label="Name"
-            onChangeText={setName}
-            value={name}
-          />
-          <CurrencyPicker
-            label="Default currency"
-            onChange={setCurrency}
-            value={currencyValue}
-          />
-          <ThemedText style={styles.hint} themeColor="textSecondary">
-            Your default currency is used for personal and 1-on-1 expense reporting. Group currencies are managed separately.
-          </ThemedText>
-          {formError || mutation.error ? (
-            <ThemedText themeColor="danger">{formError ?? errorMessage(mutation.error)}</ThemedText>
-          ) : null}
-          <PrimaryButton label="Save profile" loading={mutation.isPending} onPress={submit} />
-        </KeyboardAvoidingView>
+        <KeyboardSafeView style={{ flex: 1 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.four }]}>
+            <FormField
+              autoCapitalize="words"
+              label="Name"
+              onChangeText={setName}
+              value={name}
+            />
+            <CurrencyPicker
+              label="Default currency"
+              onChange={setCurrency}
+              value={currencyValue}
+            />
+            <ThemedText style={styles.hint} themeColor="textSecondary">
+              Your default currency is used for personal and 1-on-1 expense reporting. Group currencies are managed separately.
+            </ThemedText>
+            {formError || mutation.error ? (
+              <ThemedText themeColor="danger">{formError ?? errorMessage(mutation.error)}</ThemedText>
+            ) : null}
+            <PrimaryButton label="Save profile" loading={mutation.isPending} onPress={submit} />
+          </ScrollView>
+        </KeyboardSafeView>
       </SafeAreaView>
     </ThemedView>
   );

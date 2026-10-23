@@ -760,3 +760,29 @@ test('failed native statement downloads never open sharing and explain API or pr
   await assert.rejects(api.shareLendingStatement('session', '12', 'Test', 'pdf', '', ''), /Couldn’t prepare the export/);
   assert.equal(shares, 0);
 });
+
+
+test('keyboard clearance includes the screen origin of sheets and nested headers', () => {
+  const { keyboardOverlap } = load('keyboard-layout');
+  assert.equal(keyboardOverlap(160, 650, 500), 310);
+  assert.equal(keyboardOverlap(0, 810, 500), 310);
+  assert.equal(keyboardOverlap(160, 340, 500), 0);
+  assert.equal(keyboardOverlap(160, 650, 900), 0);
+  assert.equal(keyboardOverlap(160, 650, 0), 0);
+  assert.equal(keyboardOverlap(400, 300, 350), 300);
+});
+
+
+test('item splits reconcile charges, discounts and deterministic weighted rounding', () => {
+  const { calculateItemSplit } = load('item-split');
+  const split = { currency_code: 'MVR', items: [
+    { label: 'Dinner', amount_minor: 6000, weights: [{ key: 'a', weight: 1 }] },
+    { label: 'Lunch', amount_minor: 4000, weights: [{ key: 'b', weight: 1 }] },
+  ], adjustments: [{ label: 'Tax', amount_minor: 1000 }, { label: 'Discount', amount_minor: -500 }, { label: 'Service', amount_minor: 500 }], adjustment_split: 'proportional' };
+  assert.equal(JSON.stringify(calculateItemSplit(split, 11000, ['a', 'b', 'payer'])), JSON.stringify({ a: 6600, b: 4400, payer: 0 }));
+  const shared = { ...split, items: [{ label: 'Shared', amount_minor: 101, weights: [{ key: 'a', weight: 1 }, { key: 'b', weight: 2 }] }], adjustments: [{ label: 'Tip', amount_minor: 3 }], adjustment_split: 'equal' };
+  assert.equal(JSON.stringify(calculateItemSplit(shared, 104, ['a', 'b'])), JSON.stringify({ a: 36, b: 68 }));
+  assert.throws(() => calculateItemSplit(split, 10999, ['a', 'b']), /match the expense total/);
+  assert.throws(() => calculateItemSplit(split, 11000, ['a']), /no longer/);
+  assert.throws(() => calculateItemSplit({ ...split, items: [{ ...split.items[0], weights: [] }] }, 6000, ['a']), /Assign each item/);
+});

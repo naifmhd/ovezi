@@ -1,6 +1,7 @@
+import { KeyboardSafeView } from '@/components/keyboard-safe-view';
 import { PropsWithChildren, ReactNode } from 'react';
 import { router, type Href } from 'expo-router';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HeaderAction } from '@/components/ui/header-action';
 import { PlatformMaterial } from '@/components/ui/platform-material';
@@ -20,13 +21,13 @@ export function FormScreen({ title, children, footer, fallback = '/(app)' }: Pro
         <ThemedText accessibilityRole="header" style={styles.title}>{title}</ThemedText>
         <View style={styles.spacer} />
       </View>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+      <KeyboardSafeView style={styles.flex}>
+        <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.content, { paddingBottom: footer ? Spacing.four : insets.bottom + Spacing.four }]}>
           {children}
         </ScrollView>
         {footer ? <PlatformMaterial glassStyle="regular" style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>{footer}</PlatformMaterial> : null}
-      </KeyboardAvoidingView>
+      </KeyboardSafeView>
     </SafeAreaView>
   </ThemedView>;
 }

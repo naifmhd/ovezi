@@ -85,6 +85,8 @@ export function RealtimeSync() {
           queryClient.invalidateQueries({ queryKey: ['dashboard-balances'] }),
           queryClient.invalidateQueries({ queryKey: ['group-balances'] }),
           queryClient.invalidateQueries({ queryKey: ['expense', change.resource_id] }),
+          queryClient.invalidateQueries({ queryKey: ['expense-documents', change.resource_id] }),
+          queryClient.invalidateQueries({ queryKey: ['group-spending'] }),
         );
       } else if (change.resource === 'settlement') {
         invalidations.push(

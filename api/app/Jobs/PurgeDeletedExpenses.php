@@ -39,6 +39,12 @@ class PurgeDeletedExpenses implements ShouldBeUnique, ShouldQueue
                         }
                     }
 
+                    foreach ($expense->documents as $document) {
+                        $disk = Storage::disk((string) config('filesystems.receipts_disk'));
+                        if ($disk->exists($document->path) && ! $disk->delete($document->path)) {
+                            throw new RuntimeException('An expense document could not be removed.');
+                        }
+                    }
                     $expense->forceDelete();
                 }
             });

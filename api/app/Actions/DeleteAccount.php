@@ -36,6 +36,9 @@ class DeleteAccount
         DB::transaction(function () use ($user): void {
             $user = User::query()->lockForUpdate()->findOrFail($user->id);
             $email = $user->email;
+            DB::table('document_scans')->where('user_id', $user->id)->delete();
+            // Unattached private files become eligible for the hourly draft cleanup immediately.
+            DB::table('expense_documents')->where('user_id', $user->id)->whereNull('expense_id')->update(['created_at' => now()->subHours(49)]);
             DB::table('expense_categories')->where('user_id', $user->id)->delete();
             DB::table('lending_reminders')->where('user_id', $user->id)->delete();
             DB::table('user_pins')->where('user_id', $user->id)->delete();
