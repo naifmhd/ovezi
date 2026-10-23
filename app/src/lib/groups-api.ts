@@ -1,3 +1,4 @@
+import { appendUploadFile } from '@/lib/upload-file';
 import { apiMultipartRequest, apiRequest, apiTextRequest } from '@/lib/api-client';
 import type { Group, GroupBalances, GroupMember, GroupSpending, PaginatedResponse } from '@/types/api';
 
@@ -75,15 +76,7 @@ export async function uploadGroupPhoto(
 ) {
   const body = new FormData();
 
-  if (photo.file) {
-    body.append('photo', photo.file, photo.fileName ?? photo.file.name);
-  } else {
-    body.append('photo', {
-      uri: photo.uri,
-      name: photo.fileName ?? groupPhotoName(photo),
-      type: photo.mimeType ?? 'image/jpeg',
-    } as unknown as Blob);
-  }
+  appendUploadFile(body, 'photo', photo, groupPhotoName(photo));
 
   const response = await apiMultipartRequest<DataResponse<Group>>(
     `/groups/${groupId}/photo`,

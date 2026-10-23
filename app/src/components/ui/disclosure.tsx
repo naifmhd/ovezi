@@ -8,7 +8,7 @@ export function Disclosure({ title, children, initiallyOpen = false }: PropsWith
   const [open, setOpen] = useState(initiallyOpen);
   const theme = useTheme();
   return <View style={styles.container}>
-    <AnimatedPressable accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={[styles.trigger, { borderColor: theme.border }]}>
+    <AnimatedPressable accessibilityLabel={title} accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={[styles.trigger, { borderColor: theme.border }]}>
       <ThemedText style={styles.title}>{title}</ThemedText>
       <ThemedText accessible={false} themeColor="interactive">{open ? '−' : '+'}</ThemedText>
     </AnimatedPressable>

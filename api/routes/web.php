@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountDeletionController;
 use App\Http\Controllers\AppLinkController;
+use App\Http\Controllers\ReceiptClaimController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -26,3 +27,9 @@ Route::get('/.well-known/apple-app-site-association', [AppLinkController::class,
 Route::get('/.well-known/assetlinks.json', [AppLinkController::class, 'android']);
 
 Route::get('/lending', [AppLinkController::class, 'show'])->name('app.lending');
+
+Route::prefix('receipt-claims/{token}')->where(['token' => '[a-f0-9]{64}'])->middleware('throttle:120,1')->name('receipt-claims.')->group(function (): void {
+    Route::get('/', [ReceiptClaimController::class, 'show'])->name('show');
+    Route::post('/join', [ReceiptClaimController::class, 'join'])->name('join');
+    Route::post('/items', [ReceiptClaimController::class, 'update'])->name('items');
+});

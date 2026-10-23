@@ -99,30 +99,35 @@ export function ExpenseDocuments({ expenseId, documentIds = [], onDocumentsChang
     {upload.isPending ? <ThemedText accessibilityLiveRegion="polite">Uploading document…</ThemedText> : null}
     {upload.error ? <><ThemedText themeColor="danger">{errorMessage(upload.error)} Your expense details are still here.</ThemedText><HeaderAction onPress={() => upload.mutate()}><ThemedText themeColor="interactive">Retry document upload</ThemedText></HeaderAction></> : null}
     {documents.length === 0 && !query.isPending ? <ThemedText themeColor="textSecondary">No documents attached. You can save manually and add them later.</ThemedText> : null}
-    {documents.map(doc => <View key={doc.id} style={{ gap: 6, paddingVertical: 12 }}>
+    {documents.map(doc => {
+      const latestScan = doc.scan?.id === scan?.id ? scan : doc.scan;
+      const reviewable = latestScan?.status === 'ready';
+      const scanning = latestScan && ['queued', 'processing'].includes(latestScan.status);
+      return <View key={doc.id} style={{ gap: 6, paddingVertical: 12 }}>
       <ThemedText style={{ fontWeight: '600' }}>{doc.filename}</ThemedText>
       <ThemedText themeColor="textSecondary">{doc.mime_type === 'application/pdf' ? 'PDF' : 'Photo'}{doc.page_count ? ` · ${doc.page_count} ${doc.page_count === 1 ? 'page' : 'pages'}` : ''}{doc.expires_at ? ' · Draft upload expires after 48 hours' : ''}</ThemedText>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
         <HeaderAction onPress={() => { void openDocument(token, doc).catch(e => setError(errorMessage(e))); }}><ThemedText themeColor="interactive">Open {doc.filename}</ThemedText></HeaderAction>
         {canManage ? <>
-          <HeaderAction disabled={!query.data?.meta?.can_scan || start.isPending} onPress={() => { start.reset(); setReadingDoc(doc); setFirst('1'); setLast('1'); }}><ThemedText themeColor="interactive">Read document</ThemedText></HeaderAction>
-          {doc.scan ? <HeaderAction onPress={() => { setScanId(doc.scan!.id); setReviewOpen(true); }}><ThemedText themeColor="interactive">View scan</ThemedText></HeaderAction> : null}
+          {reviewable ? <HeaderAction onPress={() => { if (onReviewScan) onReviewScan(latestScan.id); else { setScanId(latestScan.id); setReviewOpen(true); } }}><ThemedText themeColor="interactive">Review receipt</ThemedText></HeaderAction> : null}
+          <HeaderAction disabled={!query.data?.meta?.can_scan || start.isPending || !!scanning} onPress={() => { start.reset(); setReadingDoc(doc); setFirst('1'); setLast('1'); }}><ThemedText themeColor="interactive">{scanning ? 'Reading document…' : latestScan ? 'Read again' : 'Read document'}</ThemedText></HeaderAction>
+          {latestScan && ['waiting', 'failed'].includes(latestScan.status) ? <HeaderAction onPress={() => { setScanId(latestScan.id); setReviewOpen(true); }}><ThemedText themeColor="interactive">View scan status</ThemedText></HeaderAction> : null}
           <HeaderAction onPress={() => setRemoveId(doc.id)}><ThemedText themeColor="danger">Remove document</ThemedText></HeaderAction>
         </> : null}
       </View>
+      {latestScan?.status === 'applied' ? <ThemedText themeColor="textSecondary">Receipt details already used. Edit the expense to change its items or split.</ThemedText> : null}
       {removeId === doc.id ? <View style={{ gap: 8 }}><ThemedText>Remove this attachment? The expense and split will stay the same.</ThemedText><HeaderAction disabled={remove.isPending} onPress={() => remove.mutate(doc.id)}><ThemedText themeColor="danger">Confirm removal</ThemedText></HeaderAction><HeaderAction onPress={() => setRemoveId(null)}><ThemedText themeColor="interactive">Keep document</ThemedText></HeaderAction></View> : null}
-    </View>)}
+    </View>;
+    })}
     {canManage && query.data && !query.data.meta?.can_scan ? <ThemedText themeColor="textSecondary">Document reading is not configured yet. Attachments and manual entry are available.</ThemedText> : null}
     {scan && ['queued', 'processing'].includes(scan.status) ? <ThemedText accessibilityLiveRegion="polite">{scan.status === 'queued' ? 'Waiting to read your document…' : 'Reading document…'} You can leave and return to this draft.</ThemedText> : null}
     {scan && ['waiting', 'failed'].includes(scan.status) ? <ThemedText themeColor="warning">{scan.error_message}{scan.retry_at ? ` Retry after ${new Date(scan.retry_at).toLocaleString()}.` : ''}</ThemedText> : null}
-    {scan?.status === 'ready' ? <HeaderAction onPress={() => onReviewScan ? onReviewScan(scan.id) : setReviewOpen(true)}><ThemedText themeColor="interactive">Review scan suggestions</ThemedText></HeaderAction> : null}
     {scanQuery.error || remove.error || error ? <ThemedText themeColor="danger">{error ?? errorMessage(scanQuery.error ?? remove.error)}</ThemedText> : null}
-    {readingDoc ? <ExpenseEditorSheet title="Read document" visible onClose={() => setReadingDoc(null)}>
+    {readingDoc ? <ExpenseEditorSheet title="Read document" visible onClose={() => setReadingDoc(null)} footer={<PrimaryButton label="Read document and continue" loadingLabel="Starting scan…" loading={start.isPending} onPress={() => start.mutate()} />}>
       <ThemedText>{readingDoc.filename}</ThemedText>
       <ThemedText themeColor="textSecondary">OCR.space will read the selected document pages. Groq will process the extracted text. Review the results before saving any changes. Attaching alone does not send it to either provider.</ThemedText>
       {readingDoc.mime_type === 'application/pdf' ? <><FormField label="First page to read" value={first} onChangeText={setFirst} keyboardType="number-pad" /><FormField label="Last page to read" value={last} onChangeText={setLast} keyboardType="number-pad" /><ThemedText themeColor="textSecondary">Select up to three pages. The original file stays attached.</ThemedText></> : null}
       {start.error ? <ThemedText themeColor="danger">{errorMessage(start.error)}</ThemedText> : null}
-      <PrimaryButton label="Read document and continue" loadingLabel="Starting scan…" loading={start.isPending} onPress={() => start.mutate()} />
     </ExpenseEditorSheet> : null}
     {reviewOpen && scan?.status === 'ready' && scan.result && scanDoc && onApply ? <DocumentReview key={scan.id} doc={scanDoc} scan={{ ...scan, result: scan.result }} token={token} defaultCurrency={currency} onApply={onApply} onClose={() => setReviewOpen(false)} /> : null}
   </Disclosure>;

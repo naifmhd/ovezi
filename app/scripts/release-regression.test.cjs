@@ -38,7 +38,7 @@ test('search and paginated group requests preserve cancellation and encoded filt
   const api = { apiRequest: async (url, options) => { calls.push({ url, options }); return { data: {} }; } };
   const controller = new AbortController();
   await load('search-api', { '@/lib/api-client': api }).searchOvezi('session', 'coffee & dinner', controller.signal);
-  await load('groups-api', { '@/lib/api-client': api }, { URLSearchParams }).fetchGroupsPage('session', 'archived', 'home & food', 3, controller.signal);
+  await load('groups-api', { '@/lib/api-client': api, '@/lib/upload-file': {} }, { URLSearchParams }).fetchGroupsPage('session', 'archived', 'home & food', 3, controller.signal);
   assert.equal(calls[0].url, '/search?q=coffee%20%26%20dinner');
   const params = new URL(calls[1].url, 'https://example.test').searchParams;
   assert.equal(params.get('status'), 'archived');
@@ -785,4 +785,44 @@ test('item splits reconcile charges, discounts and deterministic weighted roundi
   assert.throws(() => calculateItemSplit(split, 10999, ['a', 'b']), /match the expense total/);
   assert.throws(() => calculateItemSplit(split, 11000, ['a']), /no longer/);
   assert.throws(() => calculateItemSplit({ ...split, items: [{ ...split.items[0], weights: [] }] }, 6000, ['a']), /Assign each item/);
+});
+
+
+test('multipart uploads pass native File objects to Expo fetch and preserve browser files', () => {
+  const parts = [];
+  class NativeFile {
+    constructor(uri) { this.uri = uri; }
+    bytes() { return new Uint8Array([1, 2, 3]); }
+  }
+  const { appendUploadFile } = load('upload-file', { 'expo-file-system': { File: NativeFile } });
+  const body = { append: (...part) => parts.push(part) };
+  appendUploadFile(body, 'document', { uri: 'file:///receipt.pdf', name: 'invoice.pdf' }, 'receipt.jpg');
+  assert(parts[0][1] instanceof NativeFile);
+  assert.equal(parts[0][1].uri, 'file:///receipt.pdf');
+  assert.equal(parts[0][1].name, 'invoice.pdf');
+  assert.equal(parts[0][2], 'invoice.pdf');
+  const browserFile = { name: 'photo.png', bytes: () => new Uint8Array([4]) };
+  appendUploadFile(body, 'photo', { uri: 'blob:photo', file: browserFile }, 'photo.jpg');
+  assert.equal(parts[1][1], browserFile);
+  assert.equal(parts[1][2], 'photo.png');
+});
+
+test('receipt claim imports reject changed receipt details while allowing assignment changes', () => {
+  const { matchesClaimSnapshot } = load('receipt-claims-api', { '@/lib/api-client': {} });
+  const split = { currency_code: 'MVR', items: [{ label: 'Dinner', quantity: '1', amount_minor: 6000, weights: [] }], adjustments: [], adjustment_split: 'proportional' };
+  const context = { groupId: 1, expenseId: 12, label: 'Dinner receipt' }, keys = ['user:1', 'user:2'];
+  const session = { group_id: 1, expense_id: 12, label: 'Dinner receipt', total_minor: 6000, participants: keys.map(key => ({ key })), item_split: split };
+  assert(matchesClaimSnapshot(session, { ...split, items: [{ ...split.items[0], weights: [{ key: keys[1], weight: 1 }] }] }, 6000, context, keys));
+  assert(!matchesClaimSnapshot(session, split, 6100, context, keys));
+  assert(!matchesClaimSnapshot(session, split, 6000, { ...context, groupId: 2 }, keys));
+  assert(!matchesClaimSnapshot(session, split, 6000, context, [...keys].reverse()));
+  assert(!matchesClaimSnapshot(session, { ...split, items: [{ ...split.items[0], label: 'Lunch' }] }, 6000, context, keys));
+  assert(!matchesClaimSnapshot(session, { ...split, adjustment_split: 'equal' }, 6000, context, keys));
+});
+
+test('receipt QR is generated locally with a quiet zone and no network request', () => {
+  const { receiptQrDataUrl } = load('receipt-qr', { 'qrcode-generator': require('qrcode-generator') });
+  const result = receiptQrDataUrl('https://example.test/receipt-claims/' + 'a'.repeat(64));
+  assert.match(result, /^data:image\/gif;base64,/);
+  assert(result.length > 1000);
 });

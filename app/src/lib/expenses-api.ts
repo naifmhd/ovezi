@@ -1,3 +1,4 @@
+import { appendUploadFile } from '@/lib/upload-file';
 import { financialRequest } from '@/lib/financial-request';
 import { apiMultipartRequest, apiRequest } from '@/lib/api-client';
 import type { Expense, ExpenseType, PaginatedResponse, SplitType } from '@/types/api';
@@ -109,15 +110,7 @@ export async function uploadExpenseReceipt(
 ) {
   const body = new FormData();
 
-  if (receipt.file) {
-    body.append('receipt', receipt.file, receipt.fileName ?? receipt.file.name);
-  } else {
-    body.append('receipt', {
-      uri: receipt.uri,
-      name: receipt.fileName ?? receiptName(receipt),
-      type: receipt.mimeType ?? 'image/jpeg',
-    } as unknown as Blob);
-  }
+  appendUploadFile(body, 'receipt', receipt, receiptName(receipt));
 
   const response = await apiMultipartRequest<DataResponse<Expense>>(
     `/expenses/${expenseId}/receipt`,

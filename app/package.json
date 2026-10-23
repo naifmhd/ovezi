@@ -34,6 +34,7 @@
     "expo-web-browser": "~57.0.3",
     "laravel-echo": "^2.5.0",
     "pusher-js": "^8.6.0",
+    "qrcode-generator": "^2.0.4",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.3",
@@ -68,6 +69,7 @@
     "test:lending-browser": "node scripts/lending-regression.cjs",
     "test:home-browser": "node scripts/home-regression.cjs",
     "test:receipt-browser": "node scripts/receipt-scanning-regression.cjs",
+    "test:receipt-claiming-browser": "node scripts/receipt-claiming-regression.cjs",
     "test:spending-browser": "node scripts/group-spending-regression.cjs"
   },
   "private": true,

@@ -1,3 +1,4 @@
+import { appendUploadFile } from '@/lib/upload-file';
 import * as Crypto from 'expo-crypto';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -27,8 +28,7 @@ export function fetchDocuments(token: string, expenseId?: number) {
 }
 export async function uploadDocument(token: string, file: DocumentUpload, expenseId?: number, uploadKey = Crypto.randomUUID()) {
   const body = new FormData();
-  if (file.file) body.append('document', file.file, file.name ?? file.fileName ?? file.file.name);
-  else body.append('document', { uri: file.uri, name: file.name ?? file.fileName ?? 'receipt.jpg', type: file.mimeType ?? 'image/jpeg' } as unknown as Blob);
+  appendUploadFile(body, 'document', file, 'receipt.jpg');
   body.append('upload_key', uploadKey);
   if (expenseId) body.append('expense_id', String(expenseId));
   return (await apiMultipartRequest<{ data: ExpenseDocument }>('/documents', token, body)).data;

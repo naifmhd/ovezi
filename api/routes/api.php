@@ -53,6 +53,7 @@ use App\Http\Controllers\Api\V1\PlaceholderClaimController;
 use App\Http\Controllers\Api\V1\PlaceholderController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\PushTokenController;
+use App\Http\Controllers\Api\V1\ReceiptClaimSessionController;
 use App\Http\Controllers\Api\V1\RecurringExpenseController;
 use App\Http\Controllers\Api\V1\SearchController;
 use App\Http\Controllers\Api\V1\SettlementController;
@@ -85,6 +86,11 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     });
 
     Route::middleware(['auth:sanctum', IdempotentFinancialWrite::class, LockGroupWrite::class])->group(function (): void {
+        Route::post('receipt-claim-sessions', [ReceiptClaimSessionController::class, 'store'])->middleware('throttle:30,1')->name('receipt-claim-sessions.store');
+        Route::get('receipt-claim-sessions/{receiptClaimSession}', [ReceiptClaimSessionController::class, 'show'])->whereUuid('receiptClaimSession')->name('receipt-claim-sessions.show');
+        Route::post('receipt-claim-sessions/{receiptClaimSession}/close', [ReceiptClaimSessionController::class, 'close'])->whereUuid('receiptClaimSession')->name('receipt-claim-sessions.close');
+        Route::delete('receipt-claim-sessions/{receiptClaimSession}', [ReceiptClaimSessionController::class, 'destroy'])->whereUuid('receiptClaimSession')->name('receipt-claim-sessions.destroy');
+        Route::delete('receipt-claim-sessions/{receiptClaimSession}/participants/{participant}', [ReceiptClaimSessionController::class, 'reset'])->whereUuid('receiptClaimSession')->whereUuid('participant')->name('receipt-claim-sessions.participants.reset');
         Route::get('expense-categories', [ExpenseCategoryController::class, 'index']);
         Route::post('expense-categories', [ExpenseCategoryController::class, 'store']);
         Route::patch('expense-categories/{category}', [ExpenseCategoryController::class, 'update'])->whereNumber('category');

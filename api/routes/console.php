@@ -4,6 +4,7 @@ use App\Jobs\GenerateDueRecurringExpenses;
 use App\Jobs\PurgeDeletedExpenses;
 use App\Jobs\SendDueLendingReminders;
 use App\Jobs\SyncExchangeRates;
+use App\Models\ReceiptClaimSession;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -30,3 +31,5 @@ Schedule::job(new GenerateDueRecurringExpenses)
 Schedule::job(new SendDueLendingReminders)->everyMinute()->onOneServer()->withoutOverlapping(30);
 
 Schedule::command('documents:purge-drafts')->hourly()->onOneServer()->withoutOverlapping(30);
+
+Schedule::command('model:prune', ['--model' => [ReceiptClaimSession::class]])->daily()->onOneServer()->withoutOverlapping(30);

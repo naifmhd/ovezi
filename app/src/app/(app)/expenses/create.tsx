@@ -168,6 +168,7 @@ export default function CreateExpenseScreen() {
   const [showItemEditor, setShowItemEditor] = useState(false);
   const [description, setDescription] = useState('');
   const { fontScale } = useWindowDimensions();
+  const accessibilityText = fontScale >= 2;
   const valueInputHeight = Math.max(48, Math.ceil(24 * fontScale) + 16);
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState(defaultCurrencyCode);
@@ -739,6 +740,7 @@ export default function CreateExpenseScreen() {
     setDescription(review.description); setAmount(review.amount); setCurrency(review.currency); setCurrencyTouched(true); setOccurredOn(review.date);
     setDocumentIds(ids => [...new Set([...ids, review.documentId])]); setAppliedScanId(review.scanId); setPaymentConfirmed(review.paymentConfirmed);
     setItemSplit(destination === 'personal' ? null : review.itemSplit);
+    if (review.itemSplit && destination !== 'personal' && participants.length > 0) setShowItemEditor(true);
     setFormError(null);
   }
 
@@ -755,6 +757,33 @@ export default function CreateExpenseScreen() {
     ?? (friendsQuery.error ? errorMessage(friendsQuery.error) : null)
     ?? (mutation.error && !duplicateInput ? errorMessage(mutation.error) : null);
 
+  // Keep the title and group scrollable at accessibility sizes so the keyboard
+  // cannot squeeze the form out between a tall heading and its save action.
+  const heading = (
+    <View style={{ flex: accessibilityText ? 0 : 1, alignItems: 'center', minWidth: 0 }}>
+      <ThemedText accessibilityRole="header" style={[styles.headerTitle, { textAlign: 'center' }]}>{isEditing ? 'Edit expense' : 'Add expense'}</ThemedText>
+      <AnimatedPressable accessibilityRole="button" accessibilityLabel={`Group: ${group?.name ?? (destination === 'direct' ? '1-on-1' : destination === 'personal' ? 'Personal' : 'Choose a group')}`} disabled={isEditing || destination !== 'group'} onPress={() => setShowDestinationPicker(true)} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
+        <ThemedText themeColor="interactive" numberOfLines={1} style={{ flexShrink: 1 }}>{group?.name ?? (destination === 'direct' ? '1-on-1' : destination === 'personal' ? 'Personal' : 'Choose a group')}</ThemedText>
+        {!isEditing && destination === 'group' ? <SymbolView name={{ ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }} size={16} tintColor={theme.interactive} /> : null}
+      </AnimatedPressable>
+    </View>
+  );
+
+  const saveAction = <View style={{ gap: Spacing.two }}>
+    {visibleError ? (
+      <ThemedText accessibilityLiveRegion="polite" style={styles.bottomError} themeColor="danger">
+        {visibleError}
+      </ThemedText>
+    ) : null}
+    <PrimaryButton
+      disabled={documentsBusy || requiredContextUnavailable || (destination === 'group' && groupQuery.isLoading) || (isEditing && expenseQuery.isLoading)}
+      label={isEditing ? 'Save changes' : 'Add expense'}
+      loadingLabel="Saving expense…"
+      loading={mutation.isPending}
+      onPress={submit}
+    />
+  </View>;
+
   return (
     <ThemedView style={styles.screen}>
       <SafeAreaView edges={['top']} style={styles.safeArea}>
@@ -762,19 +791,17 @@ export default function CreateExpenseScreen() {
           <HeaderAction accessibilityRole="button" style={styles.headerTouchTarget} onPress={() => router.back()}>
             <ThemedText style={styles.headerAction} themeColor="textSecondary">Cancel</ThemedText>
           </HeaderAction>
-          <View style={{ flex: 1, alignItems: 'center' }}><ThemedText style={styles.headerTitle}>{isEditing ? 'Edit expense' : 'Add expense'}</ThemedText>
-            <AnimatedPressable accessibilityRole="button" accessibilityLabel={`Group: ${group?.name ?? (destination === 'direct' ? '1-on-1' : destination === 'personal' ? 'Personal' : 'Choose a group')}`} disabled={isEditing || destination !== 'group'} onPress={() => setShowDestinationPicker(true)} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
-              <ThemedText themeColor="interactive" numberOfLines={1} style={{ flexShrink: 1 }}>{group?.name ?? (destination === 'direct' ? '1-on-1' : destination === 'personal' ? 'Personal' : 'Choose a group')}</ThemedText>
-              {!isEditing && destination === 'group' ? <SymbolView name={{ ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }} size={16} tintColor={theme.interactive} /> : null}
-            </AnimatedPressable></View>
-          <View style={styles.headerSpacer} />
+          {!accessibilityText ? heading : null}
+          {!accessibilityText ? <View style={styles.headerSpacer} /> : null}
         </View>
         <KeyboardSafeView
+          modal
           style={styles.flex}>
           <ScrollView
             contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+            keyboardShouldPersistTaps="handled" keyboardDismissMode={accessibilityText ? 'none' : 'on-drag'}
             showsVerticalScrollIndicator={false}>
+            {accessibilityText ? heading : null}
             {contextError ? <QueryErrorCard title="Expense details couldn’t load" error={contextError} onRetry={() => void retryContext()} retrying={groupQuery.isFetching || expenseQuery.isFetching || placeholdersQuery.isFetching || friendsQuery.isFetching} /> : null}
             {draftRequiresDecision && savedDraft ? (
               <ThemedView type="backgroundSelected" style={styles.draftCard}>
@@ -840,6 +867,7 @@ export default function CreateExpenseScreen() {
               <HeaderAction onPress={() => { setItemSplit(null); setSplitType('equal'); }}><ThemedText themeColor="interactive">Switch to a normal split</ThemedText></HeaderAction>
             </View> : null}
             {showItemEditor && itemSplit ? <ItemSplitEditor split={itemSplit} participants={participants} total={previewAmount ?? 0} currency={effectiveCurrency}
+              claimContext={destination === 'group' && selectedGroupId ? { groupId: selectedGroupId, expenseId: isEditing ? expenseId : undefined, label: description } : undefined}
               onClose={() => setShowItemEditor(false)} onApply={(split, amounts) => {
                 setItemSplit(split); setSplitType('exact');
                 setParticipantOverrides(participants.map(person => ({ ...person, selected: person.selected || amounts[person.key] > 0,
@@ -1144,21 +1172,11 @@ export default function CreateExpenseScreen() {
                 ) : null}
 
 
+            {accessibilityText ? saveAction : null}
           </ScrollView>
-          <PlatformMaterial glassStyle="regular" style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-            {visibleError ? (
-              <ThemedText accessibilityLiveRegion="polite" style={styles.bottomError} themeColor="danger">
-                {visibleError}
-              </ThemedText>
-            ) : null}
-            <PrimaryButton
-              disabled={documentsBusy || requiredContextUnavailable || (destination === 'group' && groupQuery.isLoading) || (isEditing && expenseQuery.isLoading)}
-              label={isEditing ? 'Save changes' : 'Add expense'}
-              loadingLabel="Saving expense…"
-              loading={mutation.isPending}
-              onPress={submit}
-            />
-          </PlatformMaterial>
+          {!accessibilityText ? <PlatformMaterial glassStyle="regular" style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+            {saveAction}
+          </PlatformMaterial> : null}
         </KeyboardSafeView>
       </SafeAreaView>
     </ThemedView>

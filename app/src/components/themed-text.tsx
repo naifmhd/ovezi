@@ -1,4 +1,4 @@
-import { Platform, StyleSheet, Text, type TextProps } from 'react-native';
+import { Platform, StyleSheet, Text, type TextProps, useWindowDimensions } from 'react-native';
 
 import { Fonts, ThemeColor, Typography } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -10,6 +10,7 @@ export type ThemedTextProps = TextProps & {
 
 export function ThemedText({ style, type = 'default', themeColor, ...rest }: ThemedTextProps) {
   const theme = useTheme();
+  const { fontScale } = useWindowDimensions();
   // `primary` remains a brand fill token. Text that still requests the legacy
   // primary role is promoted to the accessible interactive text color.
   const resolvedThemeColor = themeColor === 'primary'
@@ -18,6 +19,9 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
 
   return (
     <Text
+      // iOS can redraw Dynamic Type at the new size while retaining the old text layout.
+      // Recreate only the display text so its measured bounds follow live size changes.
+      key={Platform.OS === 'ios' ? fontScale : undefined}
       style={[
         { color: theme[resolvedThemeColor], writingDirection: 'auto' },
         type === 'default' && styles.default,

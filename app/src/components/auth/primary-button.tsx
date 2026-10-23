@@ -1,6 +1,7 @@
-import { ActivityIndicator, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, StyleSheet } from 'react-native';
 
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
+import { ThemedText } from '@/components/themed-text';
 import { Radius, Typography } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -28,7 +29,7 @@ export function PrimaryButton({ label, onPress, loading, loadingLabel = 'Working
         unavailable && styles.dimmed,
       ]}>
       {loading ? <ActivityIndicator color={theme.primaryText} /> : null}
-      <Text accessibilityLiveRegion="polite" style={[styles.label, { color: theme.primaryText }]}>{loading ? loadingLabel : label}</Text>
+      <ThemedText accessibilityLiveRegion="polite" style={[styles.label, { color: theme.primaryText }]}>{loading ? loadingLabel : label}</ThemedText>
     </AnimatedPressable>
   );
 }
