@@ -6,19 +6,20 @@ import { ThemedText } from '@/components/themed-text';
 import { AnimatedPressable } from '@/components/ui/animated-pressable';
 import { useTheme } from '@/hooks/use-theme';
 
-export function ActionSheet({ title, visible, onClose, actions }: {
-  title: string; visible: boolean; onClose: () => void;
+export function ActionSheet({ title, description, visible, onClose, onDismiss, actions }: {
+  title: string; description?: string; visible: boolean; onClose: () => void; onDismiss?: () => void;
   actions: { label: string; onPress: () => void; destructive?: boolean; selected?: boolean }[];
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   return (
-    <Modal transparent visible={visible} animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal transparent visible={visible} animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={onClose} onDismiss={onDismiss}>
       <View style={[styles.overlay, { backgroundColor: theme.overlay }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Dismiss menu" onPress={onClose} style={StyleSheet.absoluteFill} />
         <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: theme.surface, paddingBottom: Math.max(insets.bottom, 20) }]}>
           <ThemedText accessibilityRole="header" style={styles.title}>{title}</ThemedText>
+          {description ? <ThemedText type="small" themeColor="textSecondary">{description}</ThemedText> : null}
           <ScrollView>
             {actions.map((action) => (
               <AnimatedPressable accessibilityRole="button" accessibilityState={action.selected === undefined ? undefined : { selected: action.selected }} key={action.label} style={[styles.action, { borderBottomColor: theme.border }]} onPress={() => { onClose(); action.onPress(); }}>

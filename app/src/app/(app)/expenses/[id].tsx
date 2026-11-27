@@ -366,7 +366,7 @@ function ExpenseContent({
           </ThemedText>
         </Pressable>
       ) : null}
-      <ExpenseDocuments expenseId={expense.id} canManage={canManage} initiallyOpen
+      <ExpenseDocuments expenseId={expense.id} canManage={canManage}
         onReviewScan={scanId => router.push({ pathname: '/(app)/expenses/create', params: { expenseId: expense.id, scanId } })} />
     </>
   );
